@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bóveda</title>
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3EFE6">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12110E">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3F2EE">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101C74">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bóveda">
@@ -16,37 +16,47 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <style>
+/* ──────────────────────────────────────────────────────────────────────────
+   Bóveda — fanzine edition.
+   One ink, one paper. Riso blue printed on off-white; in dark mode the paper
+   turns blue and the ink turns white, like the inside spreads of the zine.
+   ────────────────────────────────────────────────────────────────────────── */
 :root {
-  --paper: #F3EFE6;
-  --paper-2: #EAE5D9;
-  --ink: #16140F;
-  --ink-2: #6E685C;
-  --rule: rgba(22, 20, 15, 0.13);
-  --rule-strong: #16140F;
-  --accent: #B4331D;
-  --scrim: rgba(22, 20, 15, 0.28);
+  --paper: #F3F2EE;
+  --ink: #1D44F2;
+  --ink-2: color-mix(in srgb, var(--ink) 62%, var(--paper));
+  --rule: color-mix(in srgb, var(--ink) 22%, transparent);
+  --press: color-mix(in srgb, var(--ink) 9%, transparent);
+  /* "Blocks" are the full-bleed solid pages: ink becomes the paper */
+  --block: var(--ink);
+  --block-ink: var(--paper);
+  --scrim: rgba(16, 28, 116, 0.28);
+  --grain: 0.09;
 
-  --serif: ui-serif, "New York", "Iowan Old Style", "Charter", Georgia, serif;
-  --sans: system-ui, -apple-system, "Helvetica Neue", sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* Condensed black grotesque: Helvetica Neue Condensed Black ships with iOS */
+  --display: "HelveticaNeue-CondensedBlack", "Helvetica Neue Condensed Black", "AvenirNextCondensed-Heavy",
+             "Avenir Next Condensed", Impact, "Arial Narrow", sans-serif;
+  --sans: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, "Courier New", monospace;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --gutter: 22px;
+  --gutter: 20px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #12110E;
-    --paper-2: #1E1C18;
-    --ink: #EEE8DC;
-    --ink-2: #9A9385;
-    --rule: rgba(238, 232, 220, 0.13);
-    --rule-strong: #EEE8DC;
-    --accent: #E0694F;
-    --scrim: rgba(0, 0, 0, 0.5);
+    --paper: #101C74;
+    --ink: #EEEDE6;
+    --ink-2: color-mix(in srgb, var(--ink) 66%, var(--paper));
+    --rule: color-mix(in srgb, var(--ink) 24%, transparent);
+    --press: color-mix(in srgb, var(--ink) 10%, transparent);
+    --block: #EEEDE6;
+    --block-ink: #1D44F2;
+    --scrim: rgba(4, 8, 40, 0.5);
+    --grain: 0.08;
   }
 }
 
@@ -59,10 +69,16 @@ html {
   background: var(--paper);
 }
 body {
-  font: 16px/1.5 var(--sans);
+  font: 16px/1.45 var(--sans);
   color: var(--ink);
   background: var(--paper);
   overscroll-behavior: none;
+}
+/* Print grain over everything: one static, composited layer, never repainted */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 40; pointer-events: none;
+  opacity: var(--grain);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.6 1.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 button, a, [role="button"] { touch-action: manipulation; }
 button {
@@ -70,6 +86,12 @@ button {
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 input, textarea { font-size: 17px; }
+
+/* Shared type voices */
+.mono-caps {
+  font: 500 10.5px/1.35 var(--mono);
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
 
 /* ── Stage: two stacked screens, like a navigation stack ───────────────── */
 .stage { position: fixed; inset: 0; overflow: hidden; background: var(--paper); }
@@ -85,7 +107,6 @@ input, textarea { font-size: 17px; }
   -webkit-overflow-scrolling: touch;
 }
 
-/* Index recedes a little when the detail is pushed on top */
 #index { transform: translateX(0); }
 .stage.detail-open #index { transform: translateX(-26%); }
 .index-scrim {
@@ -97,104 +118,109 @@ input, textarea { font-size: 17px; }
 
 #detail {
   transform: translateX(100%);
-  box-shadow: -1px 0 0 var(--rule), -24px 0 48px -24px rgba(0, 0, 0, 0.25);
+  box-shadow: -2px 0 0 var(--ink);
   visibility: hidden;
   transition: transform 340ms var(--ease-drawer), visibility 0s linear 340ms;
 }
-/* touch-action has to live on the scroll container itself: vertical scroll stays native,
-   horizontal swipe-back is ours */
 #detail .scroller { touch-action: pan-y; }
 .stage.detail-open #detail {
   transform: translateX(0);
   visibility: visible;
   transition: transform 420ms var(--ease-drawer), visibility 0s;
 }
-/* While the finger drags, the screen *is* the finger: no easing */
 .stage.dragging #detail,
 .stage.dragging #index,
 .stage.dragging .index-scrim { transition: none; }
 
-/* ── Masthead ──────────────────────────────────────────────────────────── */
-.masthead {
-  padding: calc(var(--safe-top) + 26px) var(--gutter) 0;
+/* ── Cover ─────────────────────────────────────────────────────────────── */
+.cover {
+  background: var(--block); color: var(--block-ink);
+  padding: calc(var(--safe-top) + 18px) var(--gutter) 18px;
+  overflow: hidden;
 }
-.dateline {
-  display: flex; justify-content: space-between; gap: 12px;
-  font: 600 11px/1 var(--sans);
-  letter-spacing: 0.14em; text-transform: uppercase;
-  color: var(--ink-2);
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--rule-strong);
+.cover-meta {
+  display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px;
   font-variant-numeric: tabular-nums;
 }
-.title {
-  font: 600 clamp(64px, 21vw, 96px)/0.92 var(--serif);
-  letter-spacing: -0.035em;
-  padding: 14px 0 12px;
-  font-optical-sizing: auto;
+.cover-meta span:last-child { text-align: right; }
+.cover-dek {
+  display: flex; justify-content: space-between; gap: 16px;
+  margin-top: clamp(56px, 18vw, 96px);
 }
-.title em { font-style: italic; font-weight: 400; color: var(--accent); }
-.double-rule {
-  height: 4px;
-  border-top: 1px solid var(--rule-strong);
-  border-bottom: 1px solid var(--rule-strong);
+.cover-dek span:last-child { text-align: right; }
+.cover-title {
+  margin-top: 14px;
+  font-family: var(--display); font-weight: 900; font-stretch: condensed;
+  text-transform: uppercase;
+  line-height: 0.8; letter-spacing: -0.01em;
+  white-space: nowrap;
 }
-.dek {
-  font: italic 17px/1.4 var(--serif);
-  color: var(--ink-2);
-  padding: 14px 0 6px;
-  max-width: 32ch;
+.cover-title span { display: block; width: max-content; }
+.cover-title .outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px currentColor;
+  -webkit-text-stroke-color: var(--block-ink);
+  margin-bottom: -0.06em;
+}
+.cover-title .solid { position: relative; }
+.cover-foot {
+  display: flex; justify-content: space-between;
+  margin-top: 16px;
 }
 
 /* ── Search ────────────────────────────────────────────────────────────── */
 .searchbar {
   position: sticky; top: 0; z-index: 2;
-  padding: calc(var(--safe-top) + 10px) var(--gutter) 10px;
+  padding: calc(var(--safe-top) + 8px) var(--gutter) 0;
   margin-top: calc(-1 * var(--safe-top));
-  background: color-mix(in srgb, var(--paper) 82%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
+  background: var(--paper);
 }
 .search {
   display: flex; align-items: center; gap: 10px;
-  border-bottom: 1px solid var(--rule);
-  padding: 6px 0;
+  border-bottom: 2px solid var(--ink);
+  padding: 10px 0 9px;
 }
-.search svg { flex-shrink: 0; color: var(--ink-2); }
+.search svg { flex-shrink: 0; }
 .search input {
   flex: 1; min-width: 0;
   border: 0; outline: 0; background: transparent; color: var(--ink);
-  font-family: var(--serif);
+  font: 500 16px/1.2 var(--mono); letter-spacing: 0.02em;
   -webkit-appearance: none; appearance: none;
+  border-radius: 0;
 }
-.search input::placeholder { color: var(--ink-2); font-style: italic; }
+.search input::placeholder { color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; }
 .search input::-webkit-search-cancel-button { -webkit-appearance: none; }
 
 /* ── The index list ────────────────────────────────────────────────────── */
-.list { padding: 4px 0 calc(var(--safe-bottom) + 120px); }
+.list { padding: 0 0 calc(var(--safe-bottom) + 120px); }
 .group { padding: 0 var(--gutter); }
 .letter {
-  display: flex; align-items: center; gap: 12px;
-  font: italic 400 30px/1 var(--serif);
-  color: var(--accent);
-  padding: 26px 0 6px;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+  padding: 28px 0 8px;
+  border-bottom: 2px solid var(--ink);
 }
-.letter::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.letter-glyph {
+  font: 900 92px/0.78 var(--display); font-stretch: condensed;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--ink);
+  translate: -3px 0;
+}
+.letter-meta { text-align: right; padding-bottom: 2px; }
 
 .row {
   display: grid;
-  grid-template-columns: 2.4rem 1fr auto;
-  align-items: baseline;
+  grid-template-columns: 2.6rem 1fr auto;
+  align-items: center;
   width: 100%;
   text-align: left;
-  padding: 15px 0 14px;
+  padding: 14px 0 13px;
   border-bottom: 1px solid var(--rule);
   position: relative;
 }
 .row::before {
   content: ""; position: absolute; inset: 0 calc(-1 * var(--gutter));
-  background: var(--paper-2); opacity: 0;
-  transition: opacity 140ms var(--ease-out);
+  background: var(--press); opacity: 0;
+  transition: opacity 160ms var(--ease-out);
   z-index: -1;
 }
 .row:active::before { opacity: 1; transition-duration: 0ms; }
@@ -203,137 +229,154 @@ input, textarea { font-size: 17px; }
 }
 .group .row:last-child { border-bottom: 0; }
 .row-num {
-  font: 500 12px/1 var(--mono);
+  font: 500 11px/1 var(--mono);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+  align-self: start; padding-top: 6px;
 }
-.row-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.row-main { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .row-name {
-  font: 500 23px/1.15 var(--serif);
-  letter-spacing: -0.015em;
+  font: 900 30px/0.92 var(--display); font-stretch: condensed;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 .row-user {
-  font: 14px/1.3 var(--sans);
+  font: 400 12px/1.2 var(--mono);
   color: var(--ink-2);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .row-arrow {
-  font: 18px/1 var(--serif); color: var(--ink-2);
-  padding-left: 12px; align-self: center;
+  font: 400 20px/1 var(--sans);
+  padding-left: 12px;
 }
 
-.empty {
-  padding: 56px var(--gutter) 0;
-  text-align: center;
+.empty { padding: 48px var(--gutter) 0; }
+.empty p:first-child {
+  font: 900 52px/0.86 var(--display); font-stretch: condensed;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
-.empty p:first-child { font: italic 26px/1.25 var(--serif); }
-.empty p:last-child { color: var(--ink-2); margin-top: 10px; font-size: 15px; }
+.empty p:last-child { margin-top: 16px; max-width: 30ch; }
 
-/* ── Colophon (backup) ─────────────────────────────────────────────────── */
+/* ── Colophon (backup): a solid blue page ──────────────────────────────── */
 .colophon {
-  margin: 48px var(--gutter) 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--rule-strong);
+  margin-top: 56px;
+  background: var(--block); color: var(--block-ink);
+  padding: 22px var(--gutter) 26px;
 }
-.colophon h3 {
-  font: 600 11px/1 var(--sans);
-  letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2);
+.colophon-head { display: flex; justify-content: space-between; }
+.colophon p {
+  font: italic 400 19px/1.25 var(--sans);
+  letter-spacing: -0.01em;
+  margin-top: 28px; max-width: 26ch;
 }
-.colophon p { font: 15px/1.5 var(--serif); color: var(--ink-2); margin-top: 10px; max-width: 40ch; }
-.colophon .links { display: flex; gap: 22px; margin-top: 14px; }
-.textlink {
-  font: 600 15px/1 var(--sans); color: var(--accent);
-  padding: 8px 0;
-  transition: opacity 120ms var(--ease-out);
-}
-.textlink:active { opacity: 0.5; transition-duration: 0ms; }
+.colophon .links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
 
-/* ── Primary button ────────────────────────────────────────────────────── */
+/* Boxed mono buttons: the zine's only "UI chrome" */
+.box {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 40px; padding: 0 12px;
+  border: 1.5px solid currentColor;
+  font: 600 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+  transition: transform 140ms var(--ease-out), background-color 140ms ease, color 140ms ease;
+}
+.box:active { transform: scale(0.96); }
+.colophon .box:active { background: var(--block-ink); color: var(--block); }
+
+/* ── Primary button: a printed sticker ─────────────────────────────────── */
 .fab {
   position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 18px);
-  translate: -50% 0;
-  display: flex; align-items: center; gap: 8px;
-  padding: 15px 24px;
-  border-radius: 999px;
-  background: var(--ink); color: var(--paper);
-  font: 600 16px/1 var(--sans);
-  box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 10px 30px -8px rgba(0,0,0,.35);
+  translate: -50% 0; rotate: -1.5deg;
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 22px 12px;
+  background: var(--block); color: var(--block-ink);
+  font: 900 24px/1 var(--display); font-stretch: condensed;
+  text-transform: uppercase; letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px var(--paper);
   transition: transform 140ms var(--ease-out);
 }
-.fab:active { transform: scale(0.97); }
-.fab span { font: 400 22px/0 var(--serif); translate: 0 1px; }
+.fab:active { transform: scale(0.96); }
+.fab span { font: 400 26px/0 var(--sans); translate: 0 -1px; }
 
 /* ── Detail ────────────────────────────────────────────────────────────── */
 .topbar {
   position: sticky; top: 0; z-index: 2;
   display: flex; justify-content: space-between; align-items: center;
-  padding: calc(var(--safe-top) + 6px) 10px 6px;
-  background: color-mix(in srgb, var(--paper) 82%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
+  padding: calc(var(--safe-top) + 4px) 8px 4px;
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
 }
 .navbtn {
-  font: 500 17px/1 var(--sans); color: var(--accent);
-  padding: 12px 12px;
-  display: flex; align-items: center; gap: 4px;
+  font: 600 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink);
+  padding: 14px 12px;
+  display: flex; align-items: center; gap: 6px;
   transition: opacity 120ms var(--ease-out);
 }
 .navbtn:active { opacity: 0.45; transition-duration: 0ms; }
-.navbtn svg { margin-left: -4px; }
+.navbtn svg { margin-left: -2px; }
 
-.article { padding: 18px var(--gutter) calc(var(--safe-bottom) + 60px); }
+.article { padding: 16px 0 calc(var(--safe-bottom) + 28px); }
+.d-head { padding: 0 var(--gutter); }
 .kicker {
-  font: 600 11px/1 var(--sans);
-  letter-spacing: 0.14em; text-transform: uppercase;
-  color: var(--accent);
+  display: flex; justify-content: space-between;
   font-variant-numeric: tabular-nums;
 }
 .d-title {
-  font: 600 clamp(44px, 13vw, 64px)/0.98 var(--serif);
-  letter-spacing: -0.03em;
-  margin-top: 12px;
-  overflow-wrap: anywhere;
-  hyphens: auto;
+  font-family: var(--display); font-weight: 900; font-stretch: condensed;
+  font-size: 112px; line-height: 0.82; letter-spacing: -0.005em;
+  text-transform: uppercase;
+  margin-top: 22px;
+  overflow-wrap: normal;
 }
+.d-title.wrap { overflow-wrap: anywhere; }
 .d-site {
-  display: inline-block; margin-top: 12px;
-  font: italic 17px/1.3 var(--serif); color: var(--ink-2);
-  text-decoration: none; overflow-wrap: anywhere;
+  display: inline-block; margin-top: 14px;
+  font: italic 400 18px/1.25 var(--sans); color: var(--ink);
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+  overflow-wrap: anywhere;
 }
 .d-site:active { opacity: 0.5; }
-.d-rule { height: 4px; border-top: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule-strong); margin: 26px 0 4px; }
 
-.field { padding: 18px 0 16px; border-bottom: 1px solid var(--rule); }
-.field-head { display: flex; justify-content: space-between; align-items: center; }
-.label {
-  font: 600 11px/1 var(--sans);
-  letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2);
-}
-.actions { display: flex; gap: 2px; margin-right: -8px; }
-.chip {
-  font: 600 13px/1 var(--sans); color: var(--accent);
-  padding: 8px 8px;
-  transition: opacity 120ms var(--ease-out);
-}
-.chip:active { opacity: 0.45; transition-duration: 0ms; }
+.fields { margin-top: 26px; border-top: 2px solid var(--ink); }
+.field { padding: 16px var(--gutter) 18px; border-bottom: 1px solid var(--rule); }
+.field-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; }
+.actions { display: flex; gap: 8px; }
 .value {
   display: block; width: 100%; text-align: left;
-  margin-top: 10px;
-  font: 400 24px/1.25 var(--serif);
+  margin-top: 8px;
+  font: 400 26px/1.15 var(--sans); letter-spacing: -0.015em;
   overflow-wrap: anywhere;
   user-select: text; -webkit-user-select: text;
   transition: transform 140ms var(--ease-out);
+  transform-origin: left center;
 }
-.value:active { transform: scale(0.985); transform-origin: left center; }
-.value.mono { font: 500 21px/1.35 var(--mono); letter-spacing: 0.02em; word-break: break-all; }
-.value.masked { letter-spacing: 0.18em; }
+.value:active { transform: scale(0.985); }
+.value.mono { font: 500 22px/1.35 var(--mono); letter-spacing: 0.02em; word-break: break-all; }
+.value.masked { letter-spacing: 0.16em; }
 .value.muted { color: var(--ink-2); font-style: italic; }
 .value-inner { display: inline-block; transition: filter 180ms ease, opacity 180ms ease; }
 .value-inner.swap { filter: blur(3px); opacity: 0.4; }
 
-.notes { font: 18px/1.55 var(--serif); margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 65ch; }
-.meta { margin-top: 28px; font: italic 14px/1.4 var(--serif); color: var(--ink-2); }
+/* The password is the reason you opened this page: give it the solid block */
+.field.solid {
+  background: var(--block); color: var(--block-ink);
+  border-bottom: 0;
+  padding-top: 18px; padding-bottom: 26px;
+}
+.field.solid .value.muted { color: color-mix(in srgb, var(--block-ink) 65%, var(--block)); }
+.field.solid .box:active { background: var(--block-ink); color: var(--block); }
+
+.notes {
+  font: 500 13px/1.6 var(--mono); text-transform: uppercase; letter-spacing: 0.02em;
+  margin-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 60ch;
+}
+.folio {
+  display: flex; justify-content: space-between;
+  padding: 40px var(--gutter) 0;
+  color: var(--ink-2);
+}
 
 /* ── Sheet (new / edit) ────────────────────────────────────────────────── */
 .sheet-scrim {
@@ -349,8 +392,8 @@ input, textarea { font-size: 17px; }
   top: calc(var(--safe-top) + 14px);
   display: flex; flex-direction: column;
   background: var(--paper);
-  border-radius: 14px 14px 0 0;
-  box-shadow: 0 -10px 40px -10px rgba(0,0,0,.3);
+  border-top: 2px solid var(--ink);
+  box-shadow: 0 -10px 40px -10px rgba(10, 20, 90, 0.35);
   transform: translateY(100%);
   visibility: hidden;
   transition: transform 380ms var(--ease-drawer), visibility 0s linear 380ms;
@@ -360,15 +403,19 @@ input, textarea { font-size: 17px; }
   transition: transform 500ms var(--ease-drawer), visibility 0s;
 }
 .sheet-head {
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--rule);
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 4px 8px;
 }
-.sheet-head h2 { font: 600 17px/1 var(--serif); text-align: center; }
-.sheet-head .navbtn:last-child { justify-self: end; font-weight: 600; }
+.sheet-head .navbtn:last-child { font-weight: 800; }
+.sheet-title {
+  padding: 6px var(--gutter) 14px;
+  border-bottom: 2px solid var(--ink);
+  font: 900 56px/0.84 var(--display); font-stretch: condensed;
+  text-transform: uppercase;
+}
 .sheet-body {
   flex: 1; overflow-y: auto; overscroll-behavior: contain;
-  padding: 8px var(--gutter) calc(var(--safe-bottom) + 40px);
+  padding: 0 var(--gutter) calc(var(--safe-bottom) + 40px);
 }
 .f { display: block; padding: 16px 0 10px; border-bottom: 1px solid var(--rule); }
 .f .label { display: flex; justify-content: space-between; align-items: center; min-height: 20px; }
@@ -376,37 +423,33 @@ input, textarea { font-size: 17px; }
   display: block; width: 100%;
   margin-top: 8px;
   border: 0; outline: 0; background: transparent; color: var(--ink);
-  font-family: var(--serif); font-size: 21px; line-height: 1.3;
+  font: 400 21px/1.3 var(--sans); letter-spacing: -0.01em;
   -webkit-appearance: none; appearance: none;
   border-radius: 0;
 }
-.f input.mono { font-family: var(--mono); font-size: 18px; }
-.f textarea { resize: none; min-height: 96px; font-size: 18px; }
-.f input::placeholder, .f textarea::placeholder { color: var(--ink-2); opacity: 0.6; font-style: italic; }
-.f:focus-within { border-bottom-color: var(--accent); }
-.f .opt { font: italic 400 14px/1 var(--serif); letter-spacing: 0; text-transform: none; opacity: 0.75; }
-.f .chip { margin-right: -8px; padding: 2px 8px; }
+.f input.mono { font: 500 18px/1.3 var(--mono); letter-spacing: 0.02em; }
+.f textarea { resize: none; min-height: 96px; font: 500 14px/1.55 var(--mono); }
+.f input::placeholder, .f textarea::placeholder { color: var(--ink-2); opacity: 0.7; font-style: italic; }
+.f:focus-within { border-bottom: 2px solid var(--ink); padding-bottom: 9px; }
+.f .opt { color: var(--ink-2); }
+.f .box { min-height: 32px; margin: -6px 0; }
 .danger {
-  display: block; width: 100%;
-  margin-top: 40px; padding: 16px;
-  border: 1px solid var(--accent); border-radius: 999px;
-  color: var(--accent);
-  font: 600 16px/1 var(--sans);
-  transition: transform 140ms var(--ease-out), background 140ms ease;
+  display: flex; width: 100%;
+  margin-top: 40px; min-height: 52px;
 }
 .danger[hidden] { display: none; }
-.danger:active { transform: scale(0.97); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.danger:active { background: var(--ink); color: var(--paper); }
 
 /* ── Toast ─────────────────────────────────────────────────────────────── */
 .toast {
   position: fixed; z-index: 20; left: 50%;
-  bottom: calc(var(--safe-bottom) + 86px);
+  bottom: calc(var(--safe-bottom) + 92px);
   translate: -50% 0;
-  padding: 12px 18px;
-  border-radius: 999px;
-  background: var(--ink); color: var(--paper);
-  font: 500 15px/1 var(--sans);
+  padding: 13px 16px 12px;
+  background: var(--block); color: var(--block-ink);
+  font: 600 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
   white-space: nowrap;
+  box-shadow: 0 0 0 2px var(--paper);
   opacity: 0; transform: translateY(12px) scale(0.96);
   pointer-events: none;
   transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
@@ -422,9 +465,6 @@ input, textarea { font-size: 17px; }
   .sheet.open { transform: none; opacity: 1; transition: opacity 200ms ease, visibility 0s; }
   .toast, .toast.show { transform: none; }
 }
-@media (prefers-reduced-transparency: reduce) {
-  .searchbar, .topbar { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
 </style>
 </head>
 <body>
@@ -434,16 +474,16 @@ input, textarea { font-size: 17px; }
   <!-- ── Índice ─────────────────────────────────────────────── -->
   <section class="screen" id="index">
     <div class="scroller" id="indexScroller">
-      <header class="masthead">
-        <div class="dateline"><span>Archivo personal</span><span id="count">0 entradas</span></div>
-        <h1 class="title">Bóveda<em>.</em></h1>
-        <div class="double-rule"></div>
-        <p class="dek">Un índice de tus cuentas, ordenado de la A a la Z.</p>
+      <header class="cover">
+        <div class="cover-meta mono-caps"><span>Fanzine<br>personal</span><span>Archivo de<br>cuentas</span><span>Nº 01<br><span id="count">0 entradas</span></span></div>
+        <p class="cover-dek mono-caps"><span>Un índice de<br>tus cuentas</span><span>Ordenado de<br>la A a la Z</span></p>
+        <h1 class="cover-title" id="coverTitle"><span class="outline" aria-hidden="true">Índice</span><span class="solid">Bóveda</span></h1>
+        <div class="cover-foot mono-caps"><span>Solo en este iPhone</span><span>Pg. 001</span></div>
       </header>
 
       <div class="searchbar">
         <label class="search">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg>
           <input id="q" type="search" placeholder="Buscar en el índice" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-label="Buscar">
         </label>
       </div>
@@ -459,7 +499,7 @@ input, textarea { font-size: 17px; }
     <div class="scroller" id="detailScroller">
       <div class="topbar">
         <button class="navbtn" id="backBtn" type="button">
-          <svg width="13" height="22" viewBox="0 0 13 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 2 2 11l9 9"/></svg>
+          <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><path d="M7.5 1.5 1.5 7.5l6 6"/></svg>
           Índice
         </button>
         <button class="navbtn" id="editBtn" type="button">Editar</button>
@@ -474,31 +514,31 @@ input, textarea { font-size: 17px; }
 <form class="sheet" id="sheet" aria-hidden="true" inert autocomplete="off" novalidate>
   <div class="sheet-head">
     <button class="navbtn" type="button" id="cancelBtn">Cancelar</button>
-    <h2 id="sheetTitle">Nueva entrada</h2>
     <button class="navbtn" type="submit">Guardar</button>
   </div>
+  <h2 class="sheet-title" id="sheetTitle">Nueva entrada</h2>
   <div class="sheet-body">
     <label class="f">
-      <span class="label">Nombre de la app</span>
+      <span class="label mono-caps">Nombre de la app</span>
       <input name="name" placeholder="Netflix, Banco, Gmail…" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next">
     </label>
     <label class="f">
-      <span class="label">Sitio web<i class="opt">Opcional</i></span>
+      <span class="label mono-caps">Sitio web<i class="opt">Opcional</i></span>
       <input name="site" inputmode="url" placeholder="netflix.com" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next">
     </label>
     <label class="f">
-      <span class="label">Usuario</span>
+      <span class="label mono-caps">Usuario</span>
       <input name="user" placeholder="correo o nombre de usuario" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="next">
     </label>
     <div class="f">
-      <span class="label"><label for="pw">Contraseña</label><button class="chip" type="button" id="genBtn">Generar</button></span>
+      <span class="label mono-caps"><label for="pw">Contraseña</label><button class="box" type="button" id="genBtn">Generar</button></span>
       <input id="pw" class="mono" name="password" placeholder="••••••••" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="next">
     </div>
     <label class="f">
-      <span class="label">Notas<i class="opt">Opcional</i></span>
+      <span class="label mono-caps">Notas<i class="opt">Opcional</i></span>
       <textarea name="notes" rows="3" placeholder="Preguntas de seguridad, PIN, lo que necesites recordar…"></textarea>
     </label>
-    <button class="danger" type="button" id="deleteBtn" hidden>Eliminar entrada</button>
+    <button class="box danger" type="button" id="deleteBtn" hidden>Eliminar entrada</button>
   </div>
 </form>
 
@@ -527,6 +567,7 @@ input, textarea { font-size: 17px; }
   const countLabel = (n) => `${n} ${plural.select(n) === 'one' ? 'entrada' : 'entradas'}`;
   const dateFmt = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric' });
   const pad = (n) => String(n).padStart(2, '0');
+  const pad3 = (n) => String(n).padStart(3, '0');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const letterOf = (name) => {
@@ -545,23 +586,25 @@ input, textarea { font-size: 17px; }
     const shown = term ? all.filter((it) => fold(it.name + ' ' + it.user + ' ' + it.site).includes(term)) : all;
 
     if (!all.length) {
-      list.innerHTML = `<div class="empty"><p>El índice está en blanco.</p><p>Agrega tu primera cuenta con el botón de abajo.</p></div>`;
+      list.innerHTML = `<div class="empty"><p>El índice está en blanco.</p><p class="mono-caps">Agrega tu primera cuenta con el botón de abajo.</p></div>`;
       return;
     }
     let html = '';
     if (!shown.length) {
-      html = `<div class="empty"><p>Sin resultados para «${esc(q.value.trim())}».</p><p>Prueba con otro nombre o usuario.</p></div>`;
+      html = `<div class="empty"><p>Nada por «${esc(q.value.trim())}».</p><p class="mono-caps">Prueba con otro nombre o usuario.</p></div>`;
     } else {
+      const perLetter = new Map();
+      for (const it of shown) { const L = letterOf(it.name); perLetter.set(L, (perLetter.get(L) || 0) + 1); }
       let current = null;
       for (const it of shown) {
         const L = letterOf(it.name);
         if (L !== current) {
           if (current !== null) html += `</section>`;
-          html += `<section class="group"><h2 class="letter">${L}</h2>`;
+          html += `<section class="group"><h2 class="letter" aria-label="${L}"><span class="letter-glyph" aria-hidden="true">${L}</span><span class="letter-meta mono-caps" aria-hidden="true">Sección ${L}<br>${countLabel(perLetter.get(L))}</span></h2>`;
           current = L;
         }
         html += `<button class="row" type="button" data-id="${esc(it.id)}">
-          <span class="row-num">${pad(numbers.get(it.id))}</span>
+          <span class="row-num">${pad3(numbers.get(it.id))}</span>
           <span class="row-main"><span class="row-name">${esc(it.name)}</span>${it.user ? `<span class="row-user">${esc(it.user)}</span>` : ''}</span>
           <span class="row-arrow" aria-hidden="true">→</span>
         </button>`;
@@ -569,9 +612,9 @@ input, textarea { font-size: 17px; }
       html += `</section>`;
     }
     html += `<footer class="colophon">
-      <h3>Colofón</h3>
+      <div class="colophon-head mono-caps"><span>Colofón</span><span>Bóveda Nº 01</span></div>
       <p>Tus datos viven solo en este iPhone. Guarda una copia de vez en cuando por si cambias de teléfono.</p>
-      <div class="links"><button class="textlink" type="button" data-act="export">Exportar copia</button><button class="textlink" type="button" data-act="import">Importar copia</button></div>
+      <div class="links"><button class="box" type="button" data-act="export">Exportar copia</button><button class="box" type="button" data-act="import">Importar copia</button></div>
     </footer>`;
     list.innerHTML = html;
   }
@@ -594,28 +637,54 @@ input, textarea { font-size: 17px; }
     const n = sorted().findIndex((x) => x.id === it.id) + 1;
     const href = it.site ? (/^https?:\/\//i.test(it.site) ? it.site : 'https://' + it.site) : '';
     article.innerHTML = `
-      <p class="kicker">Nº ${pad(n)} · ${letterOf(it.name)}</p>
-      <h1 class="d-title" lang="es">${esc(it.name)}</h1>
-      ${it.site ? `<a class="d-site" href="${esc(href)}" target="_blank" rel="noopener">${esc(it.site)} ↗</a>` : ''}
-      <div class="d-rule"></div>
+      <header class="d-head">
+        <p class="kicker mono-caps"><span>Pg. ${pad3(n)}</span><span>Sección ${letterOf(it.name)}</span></p>
+        <h1 class="d-title" id="dTitle" lang="es">${esc(it.name)}</h1>
+        ${it.site ? `<a class="d-site" href="${esc(href)}" target="_blank" rel="noopener">${esc(it.site)} ↗</a>` : ''}
+      </header>
 
-      <div class="field">
-        <div class="field-head"><span class="label">Usuario</span>
-          ${it.user ? `<div class="actions"><button class="chip" type="button" data-copy="user">Copiar</button></div>` : ''}
+      <div class="fields">
+        <div class="field">
+          <div class="field-head"><span class="label mono-caps">Usuario</span>
+            ${it.user ? `<div class="actions"><button class="box" type="button" data-copy="user">Copiar</button></div>` : ''}
+          </div>
+          <button class="value ${it.user ? '' : 'muted'}" type="button" ${it.user ? 'data-copy="user"' : 'disabled'}><span class="value-inner">${it.user ? esc(it.user) : 'Sin usuario'}</span></button>
         </div>
-        <button class="value ${it.user ? '' : 'muted'}" type="button" ${it.user ? 'data-copy="user"' : 'disabled'}><span class="value-inner">${it.user ? esc(it.user) : 'Sin usuario'}</span></button>
-      </div>
 
-      <div class="field">
-        <div class="field-head"><span class="label">Contraseña</span>
-          ${it.password ? `<div class="actions"><button class="chip" type="button" id="revealBtn">${revealed ? 'Ocultar' : 'Mostrar'}</button><button class="chip" type="button" data-copy="password">Copiar</button></div>` : ''}
+        <div class="field solid">
+          <div class="field-head"><span class="label mono-caps">Contraseña</span>
+            ${it.password ? `<div class="actions"><button class="box" type="button" id="revealBtn">${revealed ? 'Ocultar' : 'Mostrar'}</button><button class="box" type="button" data-copy="password">Copiar</button></div>` : ''}
+          </div>
+          <button class="value mono ${it.password ? (revealed ? '' : 'masked') : 'muted'}" id="pwValue" type="button" ${it.password ? 'data-copy="password"' : 'disabled'}><span class="value-inner">${it.password ? (revealed ? esc(it.password) : mask(it.password)) : 'Sin contraseña'}</span></button>
         </div>
-        <button class="value mono ${it.password ? (revealed ? '' : 'masked') : 'muted'}" id="pwValue" type="button" ${it.password ? 'data-copy="password"' : 'disabled'}><span class="value-inner">${it.password ? (revealed ? esc(it.password) : mask(it.password)) : 'Sin contraseña'}</span></button>
-      </div>
 
-      ${it.notes ? `<div class="field"><span class="label">Notas</span><p class="notes">${esc(it.notes)}</p></div>` : ''}
-      <p class="meta">Actualizado el ${dateFmt.format(new Date(it.updated || Date.now()))}.</p>`;
+        ${it.notes ? `<div class="field"><span class="label mono-caps">Notas</span><p class="notes">${esc(it.notes)}</p></div>` : ''}
+      </div>
+      <footer class="folio mono-caps"><span>Actualizado<br>${dateFmt.format(new Date(it.updated || Date.now()))}</span><span>Bóveda Nº 01<br>Pg. ${pad3(n)}</span></footer>`;
+    fitTitle();
   }
+
+  /* ── Big type: fit the word to the page, like a set headline ─────────── */
+  // Cover: one word, exactly the column width. Detail: as large as possible
+  // without breaking a word; only very long single words fall back to wrapping.
+  function fitCover() {
+    const t = $('#coverTitle');
+    t.style.fontSize = '100px';
+    const w = t.clientWidth, widest = Math.max(...[...t.children].map((s) => s.scrollWidth));
+    if (w && widest) t.style.fontSize = `${Math.floor(100 * (w / widest) * 0.995)}px`;
+  }
+  function fitTitle() {
+    const t = $('#dTitle');
+    if (!t) return;
+    t.classList.remove('wrap');
+    const max = 112, min = 52;
+    let size = max;
+    t.style.fontSize = size + 'px';
+    while (size > min && t.scrollWidth > t.clientWidth + 1) { size -= 4; t.style.fontSize = size + 'px'; }
+    if (t.scrollWidth > t.clientWidth + 1) t.classList.add('wrap');
+  }
+  addEventListener('resize', () => { fitCover(); if (currentId) fitTitle(); });
+  document.fonts?.ready.then(fitCover);
   const mask = (pw) => '•'.repeat(Math.min(Math.max(pw.length, 8), 16));
 
   function openDetail(id) {
@@ -818,6 +887,7 @@ input, textarea { font-size: 17px; }
   });
 
   renderList();
+  fitCover();
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

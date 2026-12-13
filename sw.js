@@ -1,6 +1,6 @@
 // Guarda la app en el iPhone para que abra sin conexión.
 // Cambia VERSION cada vez que subas cambios, para que el iPhone baje la nueva versión.
-const VERSION = 'boveda-v1';
+const VERSION = 'boveda-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
