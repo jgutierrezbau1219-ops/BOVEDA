@@ -4,9 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bóveda</title>
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3F2EE">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101C74">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#101C74">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bóveda">
@@ -18,20 +17,20 @@
 <style>
 /* ──────────────────────────────────────────────────────────────────────────
    Bóveda — fanzine edition.
-   One ink, one paper. Riso blue printed on off-white; in dark mode the paper
-   turns blue and the ink turns white, like the inside spreads of the zine.
+   One ink, one paper: off-white ink printed on navy, like the inside
+   spreads of the zine. The cover and the password are inverted blocks.
    ────────────────────────────────────────────────────────────────────────── */
 :root {
-  --paper: #F3F2EE;
-  --ink: #1D44F2;
-  --ink-2: color-mix(in srgb, var(--ink) 62%, var(--paper));
-  --rule: color-mix(in srgb, var(--ink) 22%, transparent);
-  --press: color-mix(in srgb, var(--ink) 9%, transparent);
-  /* "Blocks" are the full-bleed solid pages: ink becomes the paper */
-  --block: var(--ink);
-  --block-ink: var(--paper);
-  --scrim: rgba(16, 28, 116, 0.28);
-  --grain: 0.09;
+  /* One blue, one paper: navy pages, off-white ink. Blocks invert them. */
+  --paper: #101C74;
+  --ink: #EEEDE6;
+  --ink-2: color-mix(in srgb, var(--ink) 66%, var(--paper));
+  --rule: color-mix(in srgb, var(--ink) 24%, transparent);
+  --press: color-mix(in srgb, var(--ink) 10%, transparent);
+  --block: #EEEDE6;
+  --block-ink: #101C74;
+  --scrim: rgba(4, 8, 40, 0.5);
+  --grain: 0.08;
 
   /* Condensed black grotesque: Helvetica Neue Condensed Black ships with iOS */
   --display: "HelveticaNeue-CondensedBlack", "Helvetica Neue Condensed Black", "AvenirNextCondensed-Heavy",
@@ -45,19 +44,6 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --gutter: 20px;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #101C74;
-    --ink: #EEEDE6;
-    --ink-2: color-mix(in srgb, var(--ink) 66%, var(--paper));
-    --rule: color-mix(in srgb, var(--ink) 24%, transparent);
-    --press: color-mix(in srgb, var(--ink) 10%, transparent);
-    --block: #EEEDE6;
-    --block-ink: #1D44F2;
-    --scrim: rgba(4, 8, 40, 0.5);
-    --grain: 0.08;
-  }
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -149,10 +135,11 @@ input, textarea { font-size: 17px; }
 }
 .cover-dek span:last-child { text-align: right; }
 .cover-title {
-  margin-top: 14px;
+  margin-top: 22px;
   font-family: var(--display); font-weight: 900; font-stretch: condensed;
   text-transform: uppercase;
-  line-height: 0.8; letter-spacing: -0.01em;
+  /* Tall enough that Í and Ó keep their accents inside their own line */
+  line-height: 1.04; letter-spacing: -0.01em;
   white-space: nowrap;
 }
 .cover-title span { display: block; width: max-content; }
@@ -160,7 +147,6 @@ input, textarea { font-size: 17px; }
   color: transparent;
   -webkit-text-stroke: 1.5px currentColor;
   -webkit-text-stroke-color: var(--block-ink);
-  margin-bottom: -0.06em;
 }
 .cover-title .solid { position: relative; }
 .cover-foot {
@@ -191,63 +177,29 @@ input, textarea { font-size: 17px; }
 .search input::placeholder { color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; }
 .search input::-webkit-search-cancel-button { -webkit-appearance: none; }
 
-/* ── The index list ────────────────────────────────────────────────────── */
+/* ── The index list: a justified page of names, like a zine spread ───── */
 .list { padding: 0 0 calc(var(--safe-bottom) + 120px); }
-.group { padding: 0 var(--gutter); }
-.letter {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
-  padding: 28px 0 8px;
-  border-bottom: 2px solid var(--ink);
+.names {
+  padding: 30px var(--gutter) 0;
+  font: 900 clamp(40px, 12.4vw, 60px)/1.12 var(--display); font-stretch: condensed;
+  text-transform: uppercase; letter-spacing: -0.005em;
+  text-align: justify; text-align-last: justify;
 }
-.letter-glyph {
-  font: 900 92px/0.78 var(--display); font-stretch: condensed;
-  color: transparent;
-  -webkit-text-stroke: 1.5px var(--ink);
-  translate: -3px 0;
+/* Each entry is one unbreakable word-block, so justification only opens the
+   gaps between entries, never inside a name like "Pinterest Jugu". */
+.name {
+  display: inline-block; max-width: 100%;
+  font: inherit; text-transform: inherit; letter-spacing: inherit;
+  text-align: left; overflow-wrap: anywhere;
+  transition: transform 140ms var(--ease-out), opacity 140ms ease;
 }
-.letter-meta { text-align: right; padding-bottom: 2px; }
-
-.row {
-  display: grid;
-  grid-template-columns: 2.6rem 1fr auto;
-  align-items: center;
-  width: 100%;
-  text-align: left;
-  padding: 14px 0 13px;
-  border-bottom: 1px solid var(--rule);
-  position: relative;
-}
-.row::before {
-  content: ""; position: absolute; inset: 0 calc(-1 * var(--gutter));
-  background: var(--press); opacity: 0;
-  transition: opacity 160ms var(--ease-out);
-  z-index: -1;
-}
-.row:active::before { opacity: 1; transition-duration: 0ms; }
+.name:active { transform: scale(0.96); opacity: 0.6; }
 @media (hover: hover) and (pointer: fine) {
-  .row:hover::before { opacity: 0.6; }
+  .name:hover { opacity: 0.7; }
 }
-.group .row:last-child { border-bottom: 0; }
-.row-num {
-  font: 500 11px/1 var(--mono);
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-  align-self: start; padding-top: 6px;
-}
-.row-main { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.row-name {
-  font: 900 30px/0.92 var(--display); font-stretch: condensed;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-}
-.row-user {
-  font: 400 12px/1.2 var(--mono);
-  color: var(--ink-2);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.row-arrow {
-  font: 400 20px/1 var(--sans);
-  padding-left: 12px;
+.names-foot {
+  display: flex; justify-content: space-between;
+  padding: 26px var(--gutter) 0;
 }
 
 .empty { padding: 48px var(--gutter) 0; }
@@ -325,7 +277,7 @@ input, textarea { font-size: 17px; }
 }
 .d-title {
   font-family: var(--display); font-weight: 900; font-stretch: condensed;
-  font-size: 112px; line-height: 0.82; letter-spacing: -0.005em;
+  font-size: 112px; line-height: 0.96; letter-spacing: -0.005em;
   text-transform: uppercase;
   margin-top: 22px;
   overflow-wrap: normal;
@@ -767,7 +719,6 @@ input, textarea { font-size: 17px; }
     const all = sorted();
     $('#count').textContent = countLabel(all.length);
     const term = fold(q.value.trim());
-    const numbers = new Map(all.map((it, i) => [it.id, i + 1]));
     const shown = term ? all.filter((it) => fold(it.name + ' ' + it.user + ' ' + it.site).includes(term)) : all;
 
     if (!all.length) {
@@ -778,23 +729,9 @@ input, textarea { font-size: 17px; }
     if (!shown.length) {
       html = `<div class="empty"><p>Nada por «${esc(q.value.trim())}».</p><p class="mono-caps">Prueba con otro nombre o usuario.</p></div>`;
     } else {
-      const perLetter = new Map();
-      for (const it of shown) { const L = letterOf(it.name); perLetter.set(L, (perLetter.get(L) || 0) + 1); }
-      let current = null;
-      for (const it of shown) {
-        const L = letterOf(it.name);
-        if (L !== current) {
-          if (current !== null) html += `</section>`;
-          html += `<section class="group"><h2 class="letter" aria-label="${L}"><span class="letter-glyph" aria-hidden="true">${L}</span><span class="letter-meta mono-caps" aria-hidden="true">Sección ${L}<br>${countLabel(perLetter.get(L))}</span></h2>`;
-          current = L;
-        }
-        html += `<button class="row" type="button" data-id="${esc(it.id)}">
-          <span class="row-num">${pad3(numbers.get(it.id))}</span>
-          <span class="row-main"><span class="row-name">${esc(it.name)}</span>${it.user ? `<span class="row-user">${esc(it.user)}</span>` : ''}</span>
-          <span class="row-arrow" aria-hidden="true">→</span>
-        </button>`;
-      }
-      html += `</section>`;
+      // Only the names, alphabetical, set as one justified paragraph
+      html = `<p class="names">${shown.map((it) => `<button class="name" type="button" data-id="${esc(it.id)}">${esc(it.name)}</button>`).join(' ')}</p>
+        <div class="names-foot mono-caps"><span>Fanzine Nº 01</span><span>${countLabel(shown.length)} / Pg. 002</span></div>`;
     }
     html += `<footer class="colophon">
       <div class="colophon-head mono-caps"><span>Colofón</span><span>Bóveda Nº 01</span></div>
@@ -810,7 +747,7 @@ input, textarea { font-size: 17px; }
   }
 
   list.addEventListener('click', (e) => {
-    const row = e.target.closest('.row');
+    const row = e.target.closest('.name');
     if (row) return openDetail(row.dataset.id);
     const act = e.target.closest('[data-act]');
     if (act?.dataset.act === 'export') exportData();
@@ -864,7 +801,7 @@ input, textarea { font-size: 17px; }
   function fitWords(t) {
     t.style.fontSize = '100px';
     const w = t.clientWidth, widest = Math.max(...[...t.children].map((s) => s.scrollWidth));
-    if (w && widest) t.style.fontSize = `${Math.floor(100 * (w / widest) * 0.995)}px`;
+    if (w && widest) t.style.fontSize = `${Math.floor(100 * (w / widest) * 0.78)}px`;
   }
   function fitTitle() {
     const t = $('#dTitle');
