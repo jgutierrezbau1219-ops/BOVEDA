@@ -456,6 +456,66 @@ input, textarea { font-size: 17px; }
 }
 .toast.show { opacity: 1; transform: none; transition-duration: 400ms; transition-timing-function: ease; }
 
+/* ── Lock: the closed cover ────────────────────────────────────────────── */
+.lock {
+  position: fixed; inset: 0; z-index: 30;
+  background: var(--block); color: var(--block-ink);
+  overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.lock.hidden {
+  opacity: 0; transform: translateY(-28px); visibility: hidden; pointer-events: none;
+  transition: opacity 260ms var(--ease-out), transform 340ms var(--ease-out), visibility 0s linear 340ms;
+}
+.lock-inner {
+  min-height: 100%;
+  display: flex; flex-direction: column;
+  padding: calc(var(--safe-top) + 18px) var(--gutter) calc(var(--safe-bottom) + 22px);
+}
+.lock-title { margin-top: auto; padding-top: 40px; }
+.lock-text { margin-top: 22px; max-width: 34ch; }
+.lock-text:empty { display: none; }
+.lf { display: block; padding: 18px 0 8px; border-bottom: 2px solid currentColor; }
+.lf input {
+  display: block; width: 100%; margin-top: 8px;
+  border: 0; outline: 0; background: transparent; color: inherit; caret-color: currentColor;
+  font: 500 20px/1.3 var(--mono); letter-spacing: 0.06em;
+  -webkit-appearance: none; appearance: none; border-radius: 0;
+}
+.lock-error { min-height: 1.35em; margin-top: 12px; }
+.lock-error:not(:empty)::before { content: "✕  "; }
+.lock-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.lock-actions .box, .lock-offer .box { min-height: 52px; }
+.box.solid { background: var(--block-ink); color: var(--block); border-color: var(--block-ink); }
+.box[disabled] { opacity: 0.55; }
+.lock .box:not(.solid):active { background: var(--block-ink); color: var(--block); }
+.lock-offer { display: none; margin-top: 22px; }
+.lock-offer .lock-actions { margin-top: 0; }
+.lock[data-mode="setup"] #bioBtn,
+.lock[data-mode="unlock"] .lf-confirm,
+.lock:not([data-bio]) #bioBtn { display: none; }
+.lock[data-mode="unlock"]:not([data-bio]) .lock-actions,
+.lock[data-mode="setup"] .lock-actions { grid-template-columns: 1fr; }
+.lock[data-mode="offer"] .lock-form,
+.lock[data-mode="veil"] .lock-form { display: none; }
+.lock[data-mode="offer"] .lock-offer { display: block; }
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* A wrong password shakes the field: rare, and it says "no" without words */
+.lock-form.shake .lf-main { animation: shake 360ms var(--ease-out); }
+@keyframes shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-9px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(2px); }
+}
+
+.colophon .settings { margin-top: 10px; }
+.colophon .settings .wide { grid-column: 1 / -1; }
+.key-text { margin-top: 18px; max-width: 36ch; color: var(--ink-2); }
+#keySheet .lock-error { color: var(--ink); }
+
 /* ── Reduced motion: cross-fades, no travel ────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .stage.detail-open #index { transform: none; }
@@ -464,6 +524,8 @@ input, textarea { font-size: 17px; }
   .sheet { transform: none; opacity: 0; transition: opacity 200ms ease, visibility 0s linear 200ms; }
   .sheet.open { transform: none; opacity: 1; transition: opacity 200ms ease, visibility 0s; }
   .toast, .toast.show { transform: none; }
+  .lock.hidden { transform: none; }
+  .lock-form.shake .lf-main { animation: none; }
 }
 </style>
 </head>
@@ -542,6 +604,51 @@ input, textarea { font-size: 17px; }
   </div>
 </form>
 
+<!-- ── Hoja: contraseñas (cambiar / importar) ───────────────── -->
+<form class="sheet" id="keySheet" aria-hidden="true" inert novalidate>
+  <div class="sheet-head">
+    <button class="navbtn" type="button" id="keyCancel">Cancelar</button>
+    <button class="navbtn" type="submit" id="keySubmit">Listo</button>
+  </div>
+  <h2 class="sheet-title" id="keyTitle"></h2>
+  <div class="sheet-body">
+    <input class="vh" type="text" name="username" value="Bóveda" autocomplete="username" tabindex="-1" aria-hidden="true">
+    <p class="key-text mono-caps" id="keyText"></p>
+    <div id="keyFields"></div>
+    <p class="lock-error mono-caps" id="keyError" role="alert"></p>
+  </div>
+</form>
+
+<!-- ── Bloqueo ──────────────────────────────────────────────── -->
+<div class="lock" id="lock" data-mode="unlock">
+  <div class="lock-inner">
+    <div class="cover-meta mono-caps"><span>Fanzine<br>personal</span><span>Archivo<br>cifrado</span><span>Nº 01<br>AES-256</span></div>
+    <h1 class="cover-title lock-title" id="lockTitle"><span class="outline" id="lockKicker" aria-hidden="true">Cerrado</span><span class="solid">Bóveda</span></h1>
+    <form class="lock-form" id="lockForm" novalidate>
+      <p class="lock-text mono-caps" id="lockText"></p>
+      <input class="vh" type="text" name="username" value="Bóveda" autocomplete="username" tabindex="-1" aria-hidden="true">
+      <label class="lf lf-main"><span class="mono-caps">Contraseña maestra</span>
+        <input id="lockPw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      </label>
+      <label class="lf lf-confirm"><span class="mono-caps">Repítela</span>
+        <input id="lockPw2" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      </label>
+      <p class="lock-error mono-caps" id="lockError" role="alert"></p>
+      <div class="lock-actions">
+        <button class="box solid" type="submit" id="lockSubmit">Abrir</button>
+        <button class="box" type="button" id="bioBtn">Face ID</button>
+      </div>
+    </form>
+    <div class="lock-offer">
+      <p class="lock-text mono-caps">¿Abrir con Face ID la próxima vez? La contraseña maestra seguirá funcionando siempre.</p>
+      <div class="lock-actions" style="margin-top:22px">
+        <button class="box solid" type="button" id="offerYes">Activar Face ID</button>
+        <button class="box" type="button" id="offerNo">Ahora no</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 
@@ -555,9 +662,87 @@ input, textarea { font-size: 17px; }
   const q = $('#q');
 
   /* ── Datos ─────────────────────────────────────────────── */
-  const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(d) ? d : []; } catch { return []; } };
-  let items = load();
-  const save = () => localStorage.setItem(KEY, JSON.stringify(items));
+  /* ── Cifrado ───────────────────────────────────────────────
+     Everything is encrypted with a random data key (AES-GCM 256). That key is
+     stored only "wrapped": once with the master password (PBKDF2), and once
+     more with a secret that Face ID releases from a passkey (WebAuthn PRF).
+     While locked, nothing readable exists in storage or in memory. */
+  const VAULT = 'boveda.vault';
+  const ITER = 600000;
+  const te = new TextEncoder(), td = new TextDecoder();
+  const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const b64 = (buf) => {
+    const u = new Uint8Array(buf); let s = '';
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  };
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const AES = { name: 'AES-GCM', length: 256 };
+
+  async function passwordKey(pw, salt, iterations) {
+    const base = await crypto.subtle.importKey('raw', te.encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, base, AES, false, ['encrypt', 'decrypt']);
+  }
+  async function secretKey(secret) {
+    const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('boveda/faceid'), info: te.encode('wrap') }, base, AES, false, ['encrypt', 'decrypt']);
+  }
+  async function seal(key, bytes) {
+    const iv = rand(12);
+    return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes)) };
+  }
+  async function unseal(key, box) {
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.ct)));
+  }
+
+  const readVault = () => { try { return JSON.parse(localStorage.getItem(VAULT)); } catch { return null; } };
+  const writeVault = () => localStorage.setItem(VAULT, JSON.stringify(vault));
+  const readLegacy = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(d) ? d : []; } catch { return []; } };
+
+  let vault = readVault();   // non-secret envelope: salts + wrapped keys + ciphertext
+  let dekRaw = null, dek = null; // the data key, only while unlocked
+  let items = [];
+  let canBio = false;
+
+  async function useDataKey(raw) {
+    dekRaw = raw;
+    dek = await crypto.subtle.importKey('raw', raw, AES, false, ['encrypt', 'decrypt']);
+  }
+  async function decryptItems() {
+    const d = JSON.parse(td.decode(await unseal(dek, vault.data)));
+    return Array.isArray(d) ? d : [];
+  }
+  // Saves run one after another, so an older snapshot can never land after a newer one
+  let saveChain = Promise.resolve();
+  const save = () => (saveChain = saveChain.then(async () => {
+    if (!dek) return;
+    vault.data = await seal(dek, te.encode(JSON.stringify(items)));
+    writeVault();
+  }).catch(() => toast('No se pudo guardar')));
+
+  async function createVault(pw) {
+    const raw = rand(32), salt = rand(16);
+    const k = await passwordKey(pw, salt, ITER);
+    vault = { v: 2, uid: b64(rand(16)), kdf: { salt: b64(salt), iter: ITER }, wrapPw: await seal(k, raw), bio: null, data: null };
+    await useDataKey(raw);
+    items = readLegacy();
+    vault.data = await seal(dek, te.encode(JSON.stringify(items)));
+    // Only drop the old plain-text copy once the encrypted one reads back correctly
+    const check = await decryptItems();
+    if (check.length !== items.length) throw new Error('verify');
+    writeVault();
+    localStorage.removeItem(KEY);
+  }
+  async function unlockWithPassword(pw) {
+    const k = await passwordKey(pw, unb64(vault.kdf.salt), vault.kdf.iter);
+    const raw = await unseal(k, vault.wrapPw); // throws on a wrong password
+    await useDataKey(raw);
+    items = await decryptItems();
+  }
+  function wipeKeys() {
+    dekRaw?.fill(0);
+    dekRaw = null; dek = null; items = [];
+  }
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
@@ -613,8 +798,13 @@ input, textarea { font-size: 17px; }
     }
     html += `<footer class="colophon">
       <div class="colophon-head mono-caps"><span>Colofón</span><span>Bóveda Nº 01</span></div>
-      <p>Tus datos viven solo en este iPhone. Guarda una copia de vez en cuando por si cambias de teléfono.</p>
+      <p>Tus datos están cifrados y viven solo en este iPhone. Si olvidas la contraseña maestra no hay forma de recuperarlos. Guarda una copia de vez en cuando.</p>
       <div class="links"><button class="box" type="button" data-act="export">Exportar copia</button><button class="box" type="button" data-act="import">Importar copia</button></div>
+      <div class="links settings">
+        ${canBio ? `<button class="box" type="button" data-act="bio">${vault?.bio ? 'Quitar Face ID' : 'Activar Face ID'}</button>` : ''}
+        <button class="box${canBio ? '' : ' wide'}" type="button" data-act="pw">Cambiar contraseña</button>
+        <button class="box wide" type="button" data-act="lock">Bloquear ahora</button>
+      </div>
     </footer>`;
     list.innerHTML = html;
   }
@@ -625,6 +815,9 @@ input, textarea { font-size: 17px; }
     const act = e.target.closest('[data-act]');
     if (act?.dataset.act === 'export') exportData();
     if (act?.dataset.act === 'import') $('#importFile').click();
+    if (act?.dataset.act === 'bio') toggleBio();
+    if (act?.dataset.act === 'pw') changePassword();
+    if (act?.dataset.act === 'lock') lock();
   });
   q.addEventListener('input', renderList);
 
@@ -667,8 +860,8 @@ input, textarea { font-size: 17px; }
   /* ── Big type: fit the word to the page, like a set headline ─────────── */
   // Cover: one word, exactly the column width. Detail: as large as possible
   // without breaking a word; only very long single words fall back to wrapping.
-  function fitCover() {
-    const t = $('#coverTitle');
+  function fitCover() { fitWords($('#coverTitle')); fitWords($('#lockTitle')); }
+  function fitWords(t) {
     t.style.fontSize = '100px';
     const w = t.clientWidth, widest = Math.max(...[...t.children].map((s) => s.scrollWidth));
     if (w && widest) t.style.fontSize = `${Math.floor(100 * (w / widest) * 0.995)}px`;
@@ -859,9 +1052,13 @@ input, textarea { font-size: 17px; }
   }
 
   /* ── Respaldo ──────────────────────────────────────────── */
+  // The copy is the encrypted envelope itself: it opens with the master password
+  // you had on the day you exported it, on any device.
   async function exportData() {
+    await saveChain;
     const stamp = new Date().toISOString().slice(0, 10);
-    const file = new File([JSON.stringify({ app: 'boveda', version: 1, exported: Date.now(), items }, null, 2)], `boveda-${stamp}.json`, { type: 'application/json' });
+    const payload = { app: 'boveda', version: 2, encrypted: true, exported: Date.now(), kdf: vault.kdf, wrapPw: vault.wrapPw, data: vault.data };
+    const file = new File([JSON.stringify(payload)], `boveda-${stamp}.json`, { type: 'application/json' });
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], title: 'Copia de Bóveda' }); } catch {}
       return;
@@ -874,23 +1071,314 @@ input, textarea { font-size: 17px; }
   $('#importFile').addEventListener('change', async (e) => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
-    try {
-      const data = JSON.parse(await file.text());
-      const incoming = (Array.isArray(data) ? data : data.items).filter((x) => x && typeof x.name === 'string');
-      if (!incoming.length) throw new Error();
-      const byId = new Map(items.map((x) => [x.id, x]));
-      for (const x of incoming) byId.set(x.id || uid(), { ...x, id: x.id || uid() });
-      items = [...byId.values()];
-      save(); renderList();
-      toast(`Se importaron ${countLabel(incoming.length)}`);
-    } catch { toast('Ese archivo no es una copia válida'); }
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { toast('Ese archivo no es una copia válida'); return; }
+    if (data?.encrypted) {
+      askPasswords({
+        title: 'Importar copia',
+        text: 'Esta copia está cifrada. Escribe la contraseña maestra que tenías cuando la exportaste.',
+        fields: [{ label: 'Contraseña de la copia', ac: 'off' }],
+        submit: 'Importar',
+        onSubmit: async ([pw]) => {
+          let incoming;
+          try {
+            const k = await passwordKey(pw, unb64(data.kdf.salt), data.kdf.iter);
+            const raw = await unseal(k, data.wrapPw);
+            const key = await crypto.subtle.importKey('raw', raw, AES, false, ['decrypt']);
+            raw.fill(0);
+            incoming = JSON.parse(td.decode(await unseal(key, data.data)));
+          } catch { return 'Contraseña incorrecta'; }
+          if (!merge(incoming)) return 'La copia está vacía';
+          return null;
+        },
+      });
+      return;
+    }
+    // Copies made before encryption existed (plain JSON) still import
+    if (!merge(Array.isArray(data) ? data : data?.items)) toast('Ese archivo no es una copia válida');
+  });
+  function merge(list) {
+    const incoming = (Array.isArray(list) ? list : []).filter((x) => x && typeof x.name === 'string');
+    if (!incoming.length) return false;
+    const byId = new Map(items.map((x) => [x.id, x]));
+    for (const x of incoming) { const id = x.id || uid(); byId.set(id, { ...x, id }); }
+    items = [...byId.values()];
+    save(); renderList();
+    toast(`Se importaron ${countLabel(incoming.length)}`);
+    return true;
+  }
+
+  /* ── Hoja de contraseñas (cambiar / importar) ──────────── */
+  const keySheet = $('#keySheet');
+  let keyHandler = null;
+  function askPasswords({ title, text, fields, submit, onSubmit }) {
+    keyHandler = onSubmit;
+    $('#keyTitle').textContent = title;
+    $('#keyText').textContent = text;
+    $('#keySubmit').textContent = submit;
+    $('#keyError').textContent = '';
+    $('#keyFields').innerHTML = fields.map((f, i) => `<label class="f"><span class="label mono-caps">${esc(f.label)}</span>
+      <input class="mono" type="password" data-i="${i}" autocomplete="${f.ac}" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="${i === fields.length - 1 ? 'done' : 'next'}"></label>`).join('');
+    keySheet.inert = false; keySheet.setAttribute('aria-hidden', 'false');
+    keySheet.classList.add('open'); sheetScrim.classList.add('open');
+  }
+  function closeKeySheet() {
+    if (!keySheet.classList.contains('open')) return;
+    document.activeElement?.blur();
+    keySheet.classList.remove('open'); sheetScrim.classList.remove('open');
+    keySheet.inert = true; keySheet.setAttribute('aria-hidden', 'true');
+    keyHandler = null;
+    // Don't leave typed passwords sitting in the DOM
+    setTimeout(() => { if (!keySheet.classList.contains('open')) $('#keyFields').innerHTML = ''; }, 400);
+  }
+  $('#keyCancel').addEventListener('click', closeKeySheet);
+  sheetScrim.addEventListener('click', closeKeySheet);
+  keySheet.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || !e.target.dataset.i) return;
+    const inputs = [...keySheet.querySelectorAll('#keyFields input')];
+    const next = inputs[inputs.indexOf(e.target) + 1];
+    if (next) { e.preventDefault(); next.focus(); }
+  });
+  keySheet.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!keyHandler) return;
+    const btn = $('#keySubmit'), label = btn.textContent;
+    const values = [...keySheet.querySelectorAll('#keyFields input')].map((i) => i.value);
+    btn.disabled = true; btn.textContent = '…';
+    const err = await keyHandler(values).catch(() => 'Algo salió mal. Intenta de nuevo.');
+    btn.disabled = false; btn.textContent = label;
+    if (err) { $('#keyError').textContent = err; return; }
+    closeKeySheet();
   });
 
+  function changePassword() {
+    askPasswords({
+      title: 'Cambiar contraseña',
+      text: 'Tus copias anteriores seguirán abriéndose con la contraseña que tenían.',
+      fields: [{ label: 'Contraseña actual', ac: 'current-password' }, { label: 'Nueva contraseña', ac: 'new-password' }, { label: 'Repite la nueva', ac: 'new-password' }],
+      submit: 'Guardar',
+      onSubmit: async ([cur, next, again]) => {
+        try { await unseal(await passwordKey(cur, unb64(vault.kdf.salt), vault.kdf.iter), vault.wrapPw); }
+        catch { return 'La contraseña actual no es correcta'; }
+        if (next.length < 8) return 'La nueva necesita al menos 8 caracteres';
+        if (next !== again) return 'Las contraseñas nuevas no coinciden';
+        const salt = rand(16);
+        const wrapPw = await seal(await passwordKey(next, salt, ITER), dekRaw);
+        vault.kdf = { salt: b64(salt), iter: ITER }; vault.wrapPw = wrapPw;
+        writeVault();
+        toast('Contraseña cambiada');
+        return null;
+      },
+    });
+  }
+
+  /* ── Face ID: a passkey that releases a secret (WebAuthn PRF) ──────────
+     iOS 18+ keeps the passkey in iCloud Keychain behind Face ID. Each sign-in
+     returns the same 32-byte secret for our salt, and that secret unwraps the
+     data key. No server: the secret itself is the proof. */
+  const bioAvailable = async () => {
+    try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }
+    catch { return false; }
+  };
+  async function bioSecret(credId, prfSalt) {
+    const cred = await navigator.credentials.get({ publicKey: {
+      challenge: rand(32), rpId: location.hostname, userVerification: 'required', timeout: 60000,
+      allowCredentials: [{ type: 'public-key', id: credId }],
+      extensions: { prf: { eval: { first: prfSalt } } },
+    } });
+    const out = cred.getClientExtensionResults().prf?.results?.first;
+    if (!out) throw Object.assign(new Error('noprf'), { name: 'NoPRF' });
+    return new Uint8Array(out);
+  }
+  async function enableBio() {
+    const prfSalt = rand(32);
+    const cred = await navigator.credentials.create({ publicKey: {
+      rp: { name: 'Bóveda', id: location.hostname },
+      // Same user id every time, so turning Face ID on again replaces the old passkey
+      user: { id: unb64(vault.uid), name: 'Bóveda', displayName: 'Bóveda' },
+      challenge: rand(32),
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' },
+      timeout: 60000,
+      extensions: { prf: { eval: { first: prfSalt } } },
+    } });
+    const ext = cred.getClientExtensionResults().prf;
+    if (!ext || ext.enabled === false) throw Object.assign(new Error('noprf'), { name: 'NoPRF' });
+    const credId = new Uint8Array(cred.rawId);
+    // Safari hands out the secret only when signing in, so this asks for Face ID once more
+    const secret = ext.results?.first ? new Uint8Array(ext.results.first) : await bioSecret(credId, prfSalt);
+    vault.bio = { id: b64(credId), salt: b64(prfSalt), wrap: await seal(await secretKey(secret), dekRaw) };
+    secret.fill(0);
+    writeVault();
+  }
+  async function unlockWithBio() {
+    const secret = await bioSecret(unb64(vault.bio.id), unb64(vault.bio.salt));
+    const raw = await unseal(await secretKey(secret), vault.bio.wrap);
+    secret.fill(0);
+    await useDataKey(raw);
+    items = await decryptItems();
+  }
+  const bioError = (err) => (err?.name === 'NoPRF'
+    ? 'Este iPhone no permite Face ID para Bóveda (necesita iOS 18 o más reciente).'
+    : 'No se pudo activar Face ID.');
+  async function toggleBio() {
+    if (vault.bio) {
+      if (!confirm('¿Quitar Face ID? Seguirás abriendo Bóveda con la contraseña maestra.')) return;
+      vault.bio = null; writeVault(); renderList();
+      toast('Face ID desactivado');
+      return;
+    }
+    try { await enableBio(); renderList(); toast('Face ID activado'); }
+    catch (err) { if (err?.name !== 'NotAllowedError') toast(bioError(err)); }
+  }
+
+  /* ── Bloqueo ───────────────────────────────────────────── */
+  const lockEl = $('#lock'), lockForm = $('#lockForm'), lockPw = $('#lockPw'), lockPw2 = $('#lockPw2');
+  const lockError = (msg) => {
+    $('#lockError').textContent = msg;
+    lockForm.classList.remove('shake'); void lockForm.offsetWidth; lockForm.classList.add('shake');
+  };
+  let locked = true, hiddenAt = 0, lastActive = Date.now();
+
+  function setLockMode(mode) {
+    lockEl.dataset.mode = mode;
+    lockEl.toggleAttribute('data-bio', !!vault?.bio && canBio);
+    $('#lockError').textContent = '';
+    const legacy = mode === 'setup' ? readLegacy().length : 0;
+    $('#lockKicker').textContent = { setup: 'Nueva', unlock: 'Cerrado', offer: 'Lista', veil: 'Cerrado' }[mode];
+    $('#lockText').textContent = mode === 'setup'
+      ? `Crea una contraseña maestra. Con ella se cifra todo lo que guardes.${legacy ? ` Tus ${countLabel(legacy)} actuales se cifrarán ahora.` : ''} Si la olvidas, no hay forma de recuperar los datos.`
+      : '';
+    $('#lockSubmit').textContent = mode === 'setup' ? 'Crear bóveda' : 'Abrir';
+    lockPw.autocomplete = mode === 'setup' ? 'new-password' : 'current-password';
+    fitWords($('#lockTitle'));
+  }
+  function showLock() {
+    lockEl.classList.remove('hidden');
+    lockEl.inert = false;
+    stage.inert = true;
+  }
+  function hideLock() {
+    lockEl.classList.add('hidden');
+    lockEl.inert = true;
+    stage.inert = false;
+    lockEl.scrollTop = 0;
+  }
+  function lock() {
+    closeSheet(); closeKeySheet(); closeDetail();
+    wipeKeys();
+    q.value = ''; renderList();
+    locked = true;
+    lockPw.value = ''; lockPw2.value = '';
+    setLockMode('unlock');
+    showLock();
+  }
+  function opened() {
+    locked = false;
+    lastActive = Date.now();
+    lockPw.value = ''; lockPw2.value = '';
+    document.activeElement?.blur();
+    renderList();
+    hideLock();
+  }
+
+  lockForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#lockSubmit'), mode = lockEl.dataset.mode, pw = lockPw.value;
+    if (mode === 'setup') {
+      if (pw.length < 8) return lockError('Usa al menos 8 caracteres');
+      if (pw !== lockPw2.value) return lockError('Las contraseñas no coinciden');
+    } else if (!pw) return lockError('Escribe tu contraseña maestra');
+    btn.disabled = true; btn.textContent = mode === 'setup' ? 'Cifrando…' : 'Abriendo…';
+    try {
+      if (mode === 'setup') {
+        await createVault(pw);
+        lockPw.value = ''; lockPw2.value = '';
+        document.activeElement?.blur();
+        if (canBio) { btn.disabled = false; setLockMode('offer'); return; }
+        opened(); toast('Bóveda cifrada');
+      } else {
+        await unlockWithPassword(pw);
+        opened();
+      }
+    } catch {
+      wipeKeys();
+      if (mode === 'setup') { vault = readVault(); lockError('No se pudo crear la bóveda'); }
+      else { lockError('Contraseña incorrecta'); lockPw.select(); }
+    }
+    btn.disabled = false;
+    if (lockEl.dataset.mode !== 'offer') btn.textContent = mode === 'setup' ? 'Crear bóveda' : 'Abrir';
+  });
+  lockPw.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && lockEl.dataset.mode === 'setup') { e.preventDefault(); lockPw2.focus(); }
+  });
+
+  let bioBusy = false;
+  async function tryBio(quiet) {
+    if (bioBusy || !locked || !vault?.bio || !canBio) return;
+    bioBusy = true;
+    try { await unlockWithBio(); opened(); }
+    catch (err) {
+      wipeKeys();
+      // Cancelled, or Safari wanted a tap first: just leave the button there
+      if (!quiet && err?.name !== 'NotAllowedError') lockError('Face ID no funcionó. Usa tu contraseña.');
+    }
+    bioBusy = false;
+  }
+  $('#bioBtn').addEventListener('click', () => tryBio(false));
+
+  $('#offerYes').addEventListener('click', async () => {
+    try { await enableBio(); opened(); toast('Face ID activado'); }
+    catch (err) {
+      if (err?.name === 'NotAllowedError') return; // cancelled: stay and let them choose
+      opened(); toast(bioError(err));
+    }
+  });
+  $('#offerNo').addEventListener('click', () => { opened(); toast('Bóveda cifrada'); });
+
+  // Leaving the app hides everything at once (so the app switcher shows the cover);
+  // back within 30 s it simply reopens, after that it asks again.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (!locked) { hiddenAt = Date.now(); setLockMode('veil'); lockEl.classList.remove('hidden'); }
+      return;
+    }
+    if (!locked && hiddenAt) {
+      if (Date.now() - hiddenAt > 30000) lock();
+      else { lockEl.classList.add('hidden'); }
+    }
+    hiddenAt = 0;
+    if (locked) tryBio(true);
+  });
+  // And after 5 minutes without touching anything
+  for (const ev of ['pointerdown', 'keydown', 'input']) addEventListener(ev, () => (lastActive = Date.now()), { capture: true, passive: true });
+  setInterval(() => { if (!locked && !document.hidden && Date.now() - lastActive > 5 * 60 * 1000) lock(); }, 15000);
+
   renderList();
+  setLockMode(vault ? 'unlock' : 'setup');
+  showLock();
   fitCover();
+  bioAvailable().then((ok) => {
+    canBio = ok;
+    if (locked && lockEl.dataset.mode !== 'offer') setLockMode(vault ? 'unlock' : 'setup');
+    if (!locked) renderList();
+    tryBio(true);
+  });
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        // iOS keeps standalone apps alive in the background: check again whenever it comes back
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+      })
+      .catch(() => {});
+    // When a new version takes over, reload once so it shows right away
+    // (but never while the user is editing an entry).
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || sheet.classList.contains('open')) return;
+      location.reload();
+    });
   }
 })();
 </script>
