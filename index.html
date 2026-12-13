@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bóveda</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3EFE6">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12110E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bóveda">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root {
+  --paper: #F3EFE6;
+  --paper-2: #EAE5D9;
+  --ink: #16140F;
+  --ink-2: #6E685C;
+  --rule: rgba(22, 20, 15, 0.13);
+  --rule-strong: #16140F;
+  --accent: #B4331D;
+  --scrim: rgba(22, 20, 15, 0.28);
+
+  --serif: ui-serif, "New York", "Iowan Old Style", "Charter", Georgia, serif;
+  --sans: system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --gutter: 22px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #12110E;
+    --paper-2: #1E1C18;
+    --ink: #EEE8DC;
+    --ink-2: #9A9385;
+    --rule: rgba(238, 232, 220, 0.13);
+    --rule-strong: #EEE8DC;
+    --accent: #E0694F;
+    --scrim: rgba(0, 0, 0, 0.5);
+  }
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+  background: var(--paper);
+}
+body {
+  font: 16px/1.5 var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+  overscroll-behavior: none;
+}
+button, a, [role="button"] { touch-action: manipulation; }
+button {
+  font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+input, textarea { font-size: 17px; }
+
+/* ── Stage: two stacked screens, like a navigation stack ───────────────── */
+.stage { position: fixed; inset: 0; overflow: hidden; background: var(--paper); }
+.screen {
+  position: absolute; inset: 0;
+  background: var(--paper);
+  transition: transform 420ms var(--ease-drawer);
+}
+.scroller {
+  position: absolute; inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Index recedes a little when the detail is pushed on top */
+#index { transform: translateX(0); }
+.stage.detail-open #index { transform: translateX(-26%); }
+.index-scrim {
+  position: absolute; inset: 0; background: var(--scrim);
+  opacity: 0; pointer-events: none;
+  transition: opacity 420ms var(--ease-drawer);
+}
+.stage.detail-open .index-scrim { opacity: 1; }
+
+#detail {
+  transform: translateX(100%);
+  box-shadow: -1px 0 0 var(--rule), -24px 0 48px -24px rgba(0, 0, 0, 0.25);
+  visibility: hidden;
+  transition: transform 340ms var(--ease-drawer), visibility 0s linear 340ms;
+}
+/* touch-action has to live on the scroll container itself: vertical scroll stays native,
+   horizontal swipe-back is ours */
+#detail .scroller { touch-action: pan-y; }
+.stage.detail-open #detail {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 420ms var(--ease-drawer), visibility 0s;
+}
+/* While the finger drags, the screen *is* the finger: no easing */
+.stage.dragging #detail,
+.stage.dragging #index,
+.stage.dragging .index-scrim { transition: none; }
+
+/* ── Masthead ──────────────────────────────────────────────────────────── */
+.masthead {
+  padding: calc(var(--safe-top) + 26px) var(--gutter) 0;
+}
+.dateline {
+  display: flex; justify-content: space-between; gap: 12px;
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-2);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule-strong);
+  font-variant-numeric: tabular-nums;
+}
+.title {
+  font: 600 clamp(64px, 21vw, 96px)/0.92 var(--serif);
+  letter-spacing: -0.035em;
+  padding: 14px 0 12px;
+  font-optical-sizing: auto;
+}
+.title em { font-style: italic; font-weight: 400; color: var(--accent); }
+.double-rule {
+  height: 4px;
+  border-top: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule-strong);
+}
+.dek {
+  font: italic 17px/1.4 var(--serif);
+  color: var(--ink-2);
+  padding: 14px 0 6px;
+  max-width: 32ch;
+}
+
+/* ── Search ────────────────────────────────────────────────────────────── */
+.searchbar {
+  position: sticky; top: 0; z-index: 2;
+  padding: calc(var(--safe-top) + 10px) var(--gutter) 10px;
+  margin-top: calc(-1 * var(--safe-top));
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+.search {
+  display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid var(--rule);
+  padding: 6px 0;
+}
+.search svg { flex-shrink: 0; color: var(--ink-2); }
+.search input {
+  flex: 1; min-width: 0;
+  border: 0; outline: 0; background: transparent; color: var(--ink);
+  font-family: var(--serif);
+  -webkit-appearance: none; appearance: none;
+}
+.search input::placeholder { color: var(--ink-2); font-style: italic; }
+.search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+/* ── The index list ────────────────────────────────────────────────────── */
+.list { padding: 4px 0 calc(var(--safe-bottom) + 120px); }
+.group { padding: 0 var(--gutter); }
+.letter {
+  display: flex; align-items: center; gap: 12px;
+  font: italic 400 30px/1 var(--serif);
+  color: var(--accent);
+  padding: 26px 0 6px;
+}
+.letter::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+
+.row {
+  display: grid;
+  grid-template-columns: 2.4rem 1fr auto;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  padding: 15px 0 14px;
+  border-bottom: 1px solid var(--rule);
+  position: relative;
+}
+.row::before {
+  content: ""; position: absolute; inset: 0 calc(-1 * var(--gutter));
+  background: var(--paper-2); opacity: 0;
+  transition: opacity 140ms var(--ease-out);
+  z-index: -1;
+}
+.row:active::before { opacity: 1; transition-duration: 0ms; }
+@media (hover: hover) and (pointer: fine) {
+  .row:hover::before { opacity: 0.6; }
+}
+.group .row:last-child { border-bottom: 0; }
+.row-num {
+  font: 500 12px/1 var(--mono);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.row-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.row-name {
+  font: 500 23px/1.15 var(--serif);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.row-user {
+  font: 14px/1.3 var(--sans);
+  color: var(--ink-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.row-arrow {
+  font: 18px/1 var(--serif); color: var(--ink-2);
+  padding-left: 12px; align-self: center;
+}
+
+.empty {
+  padding: 56px var(--gutter) 0;
+  text-align: center;
+}
+.empty p:first-child { font: italic 26px/1.25 var(--serif); }
+.empty p:last-child { color: var(--ink-2); margin-top: 10px; font-size: 15px; }
+
+/* ── Colophon (backup) ─────────────────────────────────────────────────── */
+.colophon {
+  margin: 48px var(--gutter) 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule-strong);
+}
+.colophon h3 {
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2);
+}
+.colophon p { font: 15px/1.5 var(--serif); color: var(--ink-2); margin-top: 10px; max-width: 40ch; }
+.colophon .links { display: flex; gap: 22px; margin-top: 14px; }
+.textlink {
+  font: 600 15px/1 var(--sans); color: var(--accent);
+  padding: 8px 0;
+  transition: opacity 120ms var(--ease-out);
+}
+.textlink:active { opacity: 0.5; transition-duration: 0ms; }
+
+/* ── Primary button ────────────────────────────────────────────────────── */
+.fab {
+  position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 18px);
+  translate: -50% 0;
+  display: flex; align-items: center; gap: 8px;
+  padding: 15px 24px;
+  border-radius: 999px;
+  background: var(--ink); color: var(--paper);
+  font: 600 16px/1 var(--sans);
+  box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 10px 30px -8px rgba(0,0,0,.35);
+  transition: transform 140ms var(--ease-out);
+}
+.fab:active { transform: scale(0.97); }
+.fab span { font: 400 22px/0 var(--serif); translate: 0 1px; }
+
+/* ── Detail ────────────────────────────────────────────────────────────── */
+.topbar {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: calc(var(--safe-top) + 6px) 10px 6px;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+.navbtn {
+  font: 500 17px/1 var(--sans); color: var(--accent);
+  padding: 12px 12px;
+  display: flex; align-items: center; gap: 4px;
+  transition: opacity 120ms var(--ease-out);
+}
+.navbtn:active { opacity: 0.45; transition-duration: 0ms; }
+.navbtn svg { margin-left: -4px; }
+
+.article { padding: 18px var(--gutter) calc(var(--safe-bottom) + 60px); }
+.kicker {
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.d-title {
+  font: 600 clamp(44px, 13vw, 64px)/0.98 var(--serif);
+  letter-spacing: -0.03em;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.d-site {
+  display: inline-block; margin-top: 12px;
+  font: italic 17px/1.3 var(--serif); color: var(--ink-2);
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.d-site:active { opacity: 0.5; }
+.d-rule { height: 4px; border-top: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule-strong); margin: 26px 0 4px; }
+
+.field { padding: 18px 0 16px; border-bottom: 1px solid var(--rule); }
+.field-head { display: flex; justify-content: space-between; align-items: center; }
+.label {
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2);
+}
+.actions { display: flex; gap: 2px; margin-right: -8px; }
+.chip {
+  font: 600 13px/1 var(--sans); color: var(--accent);
+  padding: 8px 8px;
+  transition: opacity 120ms var(--ease-out);
+}
+.chip:active { opacity: 0.45; transition-duration: 0ms; }
+.value {
+  display: block; width: 100%; text-align: left;
+  margin-top: 10px;
+  font: 400 24px/1.25 var(--serif);
+  overflow-wrap: anywhere;
+  user-select: text; -webkit-user-select: text;
+  transition: transform 140ms var(--ease-out);
+}
+.value:active { transform: scale(0.985); transform-origin: left center; }
+.value.mono { font: 500 21px/1.35 var(--mono); letter-spacing: 0.02em; word-break: break-all; }
+.value.masked { letter-spacing: 0.18em; }
+.value.muted { color: var(--ink-2); font-style: italic; }
+.value-inner { display: inline-block; transition: filter 180ms ease, opacity 180ms ease; }
+.value-inner.swap { filter: blur(3px); opacity: 0.4; }
+
+.notes { font: 18px/1.55 var(--serif); margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 65ch; }
+.meta { margin-top: 28px; font: italic 14px/1.4 var(--serif); color: var(--ink-2); }
+
+/* ── Sheet (new / edit) ────────────────────────────────────────────────── */
+.sheet-scrim {
+  position: fixed; inset: 0; z-index: 10;
+  background: var(--scrim);
+  opacity: 0; pointer-events: none;
+  transition: opacity 300ms var(--ease-out);
+}
+.sheet-scrim.open { opacity: 1; pointer-events: auto; }
+.sheet {
+  position: fixed; z-index: 11;
+  left: 0; right: 0; bottom: 0;
+  top: calc(var(--safe-top) + 14px);
+  display: flex; flex-direction: column;
+  background: var(--paper);
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -10px 40px -10px rgba(0,0,0,.3);
+  transform: translateY(100%);
+  visibility: hidden;
+  transition: transform 380ms var(--ease-drawer), visibility 0s linear 380ms;
+}
+.sheet.open {
+  transform: translateY(0); visibility: visible;
+  transition: transform 500ms var(--ease-drawer), visibility 0s;
+}
+.sheet-head {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.sheet-head h2 { font: 600 17px/1 var(--serif); text-align: center; }
+.sheet-head .navbtn:last-child { justify-self: end; font-weight: 600; }
+.sheet-body {
+  flex: 1; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px var(--gutter) calc(var(--safe-bottom) + 40px);
+}
+.f { display: block; padding: 16px 0 10px; border-bottom: 1px solid var(--rule); }
+.f .label { display: flex; justify-content: space-between; align-items: center; min-height: 20px; }
+.f input, .f textarea {
+  display: block; width: 100%;
+  margin-top: 8px;
+  border: 0; outline: 0; background: transparent; color: var(--ink);
+  font-family: var(--serif); font-size: 21px; line-height: 1.3;
+  -webkit-appearance: none; appearance: none;
+  border-radius: 0;
+}
+.f input.mono { font-family: var(--mono); font-size: 18px; }
+.f textarea { resize: none; min-height: 96px; font-size: 18px; }
+.f input::placeholder, .f textarea::placeholder { color: var(--ink-2); opacity: 0.6; font-style: italic; }
+.f:focus-within { border-bottom-color: var(--accent); }
+.f .opt { font: italic 400 14px/1 var(--serif); letter-spacing: 0; text-transform: none; opacity: 0.75; }
+.f .chip { margin-right: -8px; padding: 2px 8px; }
+.danger {
+  display: block; width: 100%;
+  margin-top: 40px; padding: 16px;
+  border: 1px solid var(--accent); border-radius: 999px;
+  color: var(--accent);
+  font: 600 16px/1 var(--sans);
+  transition: transform 140ms var(--ease-out), background 140ms ease;
+}
+.danger[hidden] { display: none; }
+.danger:active { transform: scale(0.97); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+/* ── Toast ─────────────────────────────────────────────────────────────── */
+.toast {
+  position: fixed; z-index: 20; left: 50%;
+  bottom: calc(var(--safe-bottom) + 86px);
+  translate: -50% 0;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: var(--ink); color: var(--paper);
+  font: 500 15px/1 var(--sans);
+  white-space: nowrap;
+  opacity: 0; transform: translateY(12px) scale(0.96);
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+.toast.show { opacity: 1; transform: none; transition-duration: 400ms; transition-timing-function: ease; }
+
+/* ── Reduced motion: cross-fades, no travel ────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .stage.detail-open #index { transform: none; }
+  #detail { transform: none; opacity: 0; transition: opacity 200ms ease, visibility 0s linear 200ms; }
+  .stage.detail-open #detail { transform: none; opacity: 1; transition: opacity 200ms ease, visibility 0s; }
+  .sheet { transform: none; opacity: 0; transition: opacity 200ms ease, visibility 0s linear 200ms; }
+  .sheet.open { transform: none; opacity: 1; transition: opacity 200ms ease, visibility 0s; }
+  .toast, .toast.show { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .searchbar, .topbar { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+
+  <!-- ── Índice ─────────────────────────────────────────────── -->
+  <section class="screen" id="index">
+    <div class="scroller" id="indexScroller">
+      <header class="masthead">
+        <div class="dateline"><span>Archivo personal</span><span id="count">0 entradas</span></div>
+        <h1 class="title">Bóveda<em>.</em></h1>
+        <div class="double-rule"></div>
+        <p class="dek">Un índice de tus cuentas, ordenado de la A a la Z.</p>
+      </header>
+
+      <div class="searchbar">
+        <label class="search">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="q" type="search" placeholder="Buscar en el índice" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-label="Buscar">
+        </label>
+      </div>
+
+      <main class="list" id="list"></main>
+    </div>
+    <div class="index-scrim"></div>
+    <button class="fab" id="addBtn" type="button"><span>+</span> Nueva entrada</button>
+  </section>
+
+  <!-- ── Detalle ────────────────────────────────────────────── -->
+  <section class="screen" id="detail" aria-hidden="true" inert>
+    <div class="scroller" id="detailScroller">
+      <div class="topbar">
+        <button class="navbtn" id="backBtn" type="button">
+          <svg width="13" height="22" viewBox="0 0 13 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 2 2 11l9 9"/></svg>
+          Índice
+        </button>
+        <button class="navbtn" id="editBtn" type="button">Editar</button>
+      </div>
+      <article class="article" id="article"></article>
+    </div>
+  </section>
+</div>
+
+<!-- ── Hoja: nueva / editar ─────────────────────────────────── -->
+<div class="sheet-scrim" id="scrim"></div>
+<form class="sheet" id="sheet" aria-hidden="true" inert autocomplete="off" novalidate>
+  <div class="sheet-head">
+    <button class="navbtn" type="button" id="cancelBtn">Cancelar</button>
+    <h2 id="sheetTitle">Nueva entrada</h2>
+    <button class="navbtn" type="submit">Guardar</button>
+  </div>
+  <div class="sheet-body">
+    <label class="f">
+      <span class="label">Nombre de la app</span>
+      <input name="name" placeholder="Netflix, Banco, Gmail…" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next">
+    </label>
+    <label class="f">
+      <span class="label">Sitio web<i class="opt">Opcional</i></span>
+      <input name="site" inputmode="url" placeholder="netflix.com" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next">
+    </label>
+    <label class="f">
+      <span class="label">Usuario</span>
+      <input name="user" placeholder="correo o nombre de usuario" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="next">
+    </label>
+    <div class="f">
+      <span class="label"><label for="pw">Contraseña</label><button class="chip" type="button" id="genBtn">Generar</button></span>
+      <input id="pw" class="mono" name="password" placeholder="••••••••" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="next">
+    </div>
+    <label class="f">
+      <span class="label">Notas<i class="opt">Opcional</i></span>
+      <textarea name="notes" rows="3" placeholder="Preguntas de seguridad, PIN, lo que necesites recordar…"></textarea>
+    </label>
+    <button class="danger" type="button" id="deleteBtn" hidden>Eliminar entrada</button>
+  </div>
+</form>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+(() => {
+  const KEY = 'boveda.v1';
+  const $ = (s) => document.querySelector(s);
+  const stage = $('#stage'), list = $('#list'), article = $('#article');
+  const indexEl = $('#index'), detailEl = $('#detail'), scrimIdx = document.querySelector('.index-scrim');
+  const sheet = $('#sheet'), sheetScrim = $('#scrim');
+  const q = $('#q');
+
+  /* ── Datos ─────────────────────────────────────────────── */
+  const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(d) ? d : []; } catch { return []; } };
+  let items = load();
+  const save = () => localStorage.setItem(KEY, JSON.stringify(items));
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+  const sorted = () => [...items].sort((a, b) => collator.compare(a.name, b.name));
+  const plural = new Intl.PluralRules('es');
+  const countLabel = (n) => `${n} ${plural.select(n) === 'one' ? 'entrada' : 'entradas'}`;
+  const dateFmt = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric' });
+  const pad = (n) => String(n).padStart(2, '0');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const letterOf = (name) => {
+    const c = String(name).trim().charAt(0).toUpperCase();
+    if (c === 'Ñ') return 'Ñ';
+    const f = fold(c).toUpperCase();
+    return /[A-Z]/.test(f) ? f : '#';
+  };
+
+  /* ── Índice ────────────────────────────────────────────── */
+  function renderList() {
+    const all = sorted();
+    $('#count').textContent = countLabel(all.length);
+    const term = fold(q.value.trim());
+    const numbers = new Map(all.map((it, i) => [it.id, i + 1]));
+    const shown = term ? all.filter((it) => fold(it.name + ' ' + it.user + ' ' + it.site).includes(term)) : all;
+
+    if (!all.length) {
+      list.innerHTML = `<div class="empty"><p>El índice está en blanco.</p><p>Agrega tu primera cuenta con el botón de abajo.</p></div>`;
+      return;
+    }
+    let html = '';
+    if (!shown.length) {
+      html = `<div class="empty"><p>Sin resultados para «${esc(q.value.trim())}».</p><p>Prueba con otro nombre o usuario.</p></div>`;
+    } else {
+      let current = null;
+      for (const it of shown) {
+        const L = letterOf(it.name);
+        if (L !== current) {
+          if (current !== null) html += `</section>`;
+          html += `<section class="group"><h2 class="letter">${L}</h2>`;
+          current = L;
+        }
+        html += `<button class="row" type="button" data-id="${esc(it.id)}">
+          <span class="row-num">${pad(numbers.get(it.id))}</span>
+          <span class="row-main"><span class="row-name">${esc(it.name)}</span>${it.user ? `<span class="row-user">${esc(it.user)}</span>` : ''}</span>
+          <span class="row-arrow" aria-hidden="true">→</span>
+        </button>`;
+      }
+      html += `</section>`;
+    }
+    html += `<footer class="colophon">
+      <h3>Colofón</h3>
+      <p>Tus datos viven solo en este iPhone. Guarda una copia de vez en cuando por si cambias de teléfono.</p>
+      <div class="links"><button class="textlink" type="button" data-act="export">Exportar copia</button><button class="textlink" type="button" data-act="import">Importar copia</button></div>
+    </footer>`;
+    list.innerHTML = html;
+  }
+
+  list.addEventListener('click', (e) => {
+    const row = e.target.closest('.row');
+    if (row) return openDetail(row.dataset.id);
+    const act = e.target.closest('[data-act]');
+    if (act?.dataset.act === 'export') exportData();
+    if (act?.dataset.act === 'import') $('#importFile').click();
+  });
+  q.addEventListener('input', renderList);
+
+  /* ── Detalle ───────────────────────────────────────────── */
+  let currentId = null, revealed = false;
+
+  function renderDetail() {
+    const it = items.find((x) => x.id === currentId);
+    if (!it) return;
+    const n = sorted().findIndex((x) => x.id === it.id) + 1;
+    const href = it.site ? (/^https?:\/\//i.test(it.site) ? it.site : 'https://' + it.site) : '';
+    article.innerHTML = `
+      <p class="kicker">Nº ${pad(n)} · ${letterOf(it.name)}</p>
+      <h1 class="d-title" lang="es">${esc(it.name)}</h1>
+      ${it.site ? `<a class="d-site" href="${esc(href)}" target="_blank" rel="noopener">${esc(it.site)} ↗</a>` : ''}
+      <div class="d-rule"></div>
+
+      <div class="field">
+        <div class="field-head"><span class="label">Usuario</span>
+          ${it.user ? `<div class="actions"><button class="chip" type="button" data-copy="user">Copiar</button></div>` : ''}
+        </div>
+        <button class="value ${it.user ? '' : 'muted'}" type="button" ${it.user ? 'data-copy="user"' : 'disabled'}><span class="value-inner">${it.user ? esc(it.user) : 'Sin usuario'}</span></button>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="label">Contraseña</span>
+          ${it.password ? `<div class="actions"><button class="chip" type="button" id="revealBtn">${revealed ? 'Ocultar' : 'Mostrar'}</button><button class="chip" type="button" data-copy="password">Copiar</button></div>` : ''}
+        </div>
+        <button class="value mono ${it.password ? (revealed ? '' : 'masked') : 'muted'}" id="pwValue" type="button" ${it.password ? 'data-copy="password"' : 'disabled'}><span class="value-inner">${it.password ? (revealed ? esc(it.password) : mask(it.password)) : 'Sin contraseña'}</span></button>
+      </div>
+
+      ${it.notes ? `<div class="field"><span class="label">Notas</span><p class="notes">${esc(it.notes)}</p></div>` : ''}
+      <p class="meta">Actualizado el ${dateFmt.format(new Date(it.updated || Date.now()))}.</p>`;
+  }
+  const mask = (pw) => '•'.repeat(Math.min(Math.max(pw.length, 8), 16));
+
+  function openDetail(id) {
+    currentId = id; revealed = false;
+    renderDetail();
+    $('#detailScroller').scrollTop = 0;
+    detailEl.inert = false; detailEl.setAttribute('aria-hidden', 'false');
+    indexEl.inert = true;
+    stage.classList.add('detail-open');
+  }
+  function closeDetail() {
+    stage.classList.remove('detail-open');
+    detailEl.inert = true; detailEl.setAttribute('aria-hidden', 'true');
+    indexEl.inert = false;
+    revealed = false;
+  }
+  $('#backBtn').addEventListener('click', closeDetail);
+  $('#editBtn').addEventListener('click', () => openSheet(currentId));
+
+  article.addEventListener('click', (e) => {
+    const it = items.find((x) => x.id === currentId);
+    if (!it) return;
+    if (e.target.closest('#revealBtn')) {
+      revealed = !revealed;
+      const val = $('#pwValue'), inner = val.querySelector('.value-inner');
+      // A short blur masks the swap so it reads as one change, not two texts trading places
+      inner.classList.add('swap');
+      setTimeout(() => {
+        inner.textContent = revealed ? it.password : mask(it.password);
+        val.classList.toggle('masked', !revealed);
+        e.target.textContent = revealed ? 'Ocultar' : 'Mostrar';
+        inner.classList.remove('swap');
+      }, 90);
+      return;
+    }
+    const c = e.target.closest('[data-copy]');
+    if (c) copy(it[c.dataset.copy], c.dataset.copy === 'user' ? 'Usuario copiado' : 'Contraseña copiada');
+  });
+
+  /* ── Deslizar desde la izquierda para volver ───────────── */
+  let drag = null, suppressClick = false;
+  detailEl.addEventListener('pointerdown', (e) => {
+    if (!stage.classList.contains('detail-open') || drag) return; // ignore extra fingers
+    if (e.pointerType === 'mouse') return;
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, active: false, hist: [] };
+  });
+  detailEl.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.active) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        drag.active = true;
+        drag.x0 = e.clientX; // start tracking from here, so the screen doesn't jump by the threshold
+        detailEl.setPointerCapture(e.pointerId);
+        stage.classList.add('dragging');
+      } else { drag = null; return; }
+    }
+    const w = stage.clientWidth;
+    let x = e.clientX - drag.x0;
+    if (x < 0) x = -(-x * 0.2 * w) / (w * 0.2 + -x); // soft resistance past the left edge
+    drag.dx = x;
+    drag.hist.push({ x: e.clientX, t: performance.now() });
+    if (drag.hist.length > 6) drag.hist.shift();
+    const p = Math.max(0, Math.min(1, x / w));
+    detailEl.style.transform = `translateX(${x}px)`;
+    indexEl.style.transform = `translateX(${-26 * (1 - p)}%)`;
+    scrimIdx.style.opacity = String(1 - p);
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    if (!d.active) return;
+    suppressClick = true; setTimeout(() => (suppressClick = false), 0);
+    const h = d.hist, a = h[0], b = h[h.length - 1];
+    // Velocity of the last few moves; if the finger rested before lifting, there is no flick
+    const v = h.length > 1 && b.t > a.t && performance.now() - b.t < 100 ? (b.x - a.x) / (b.t - a.t) : 0; // px/ms
+    const w = stage.clientWidth;
+    const dismiss = e.type !== 'pointercancel' && (d.dx > w * 0.4 || v > 0.35) && v > -0.1;
+    stage.classList.remove('dragging');
+    // Remove inline values: the class transition picks up from where the finger left it
+    detailEl.style.transform = ''; indexEl.style.transform = ''; scrimIdx.style.opacity = '';
+    if (dismiss) closeDetail();
+  };
+  detailEl.addEventListener('pointerup', endDrag);
+  detailEl.addEventListener('pointercancel', endDrag);
+  detailEl.addEventListener('click', (e) => { if (suppressClick) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+  /* ── Hoja: nueva / editar ──────────────────────────────── */
+  let editingId = null;
+  function openSheet(id = null) {
+    editingId = id;
+    const it = id ? items.find((x) => x.id === id) : null;
+    sheet.reset();
+    $('#sheetTitle').textContent = it ? 'Editar entrada' : 'Nueva entrada';
+    $('#deleteBtn').hidden = !it;
+    if (it) for (const k of ['name', 'site', 'user', 'password', 'notes']) sheet.elements[k].value = it[k] || '';
+    sheet.querySelector('.sheet-body').scrollTop = 0;
+    sheet.inert = false; sheet.setAttribute('aria-hidden', 'false');
+    sheet.classList.add('open'); sheetScrim.classList.add('open');
+  }
+  function closeSheet() {
+    document.activeElement?.blur();
+    sheet.classList.remove('open'); sheetScrim.classList.remove('open');
+    sheet.inert = true; sheet.setAttribute('aria-hidden', 'true');
+  }
+  $('#addBtn').addEventListener('click', () => openSheet());
+  $('#cancelBtn').addEventListener('click', closeSheet);
+  sheetScrim.addEventListener('click', closeSheet);
+
+  sheet.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = sheet.elements;
+    const data = {
+      name: f.name.value.trim(), site: f.site.value.trim(), user: f.user.value.trim(),
+      password: f.password.value, notes: f.notes.value.trim(), updated: Date.now(),
+    };
+    if (!data.name) { f.name.focus(); toast('Ponle un nombre a la entrada'); return; }
+    if (editingId) {
+      const i = items.findIndex((x) => x.id === editingId);
+      items[i] = { ...items[i], ...data };
+    } else {
+      items.push({ id: uid(), created: Date.now(), ...data });
+    }
+    save(); renderList();
+    if (editingId && currentId === editingId) renderDetail();
+    closeSheet();
+    toast(editingId ? 'Cambios guardados' : 'Entrada agregada');
+  });
+
+  $('#deleteBtn').addEventListener('click', () => {
+    const it = items.find((x) => x.id === editingId);
+    if (!it || !confirm(`¿Eliminar «${it.name}»? No se puede deshacer.`)) return;
+    items = items.filter((x) => x.id !== editingId);
+    save(); renderList(); closeSheet(); closeDetail();
+    toast('Entrada eliminada');
+  });
+
+  // Enter moves to the next field instead of submitting early
+  sheet.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+    e.preventDefault();
+    const fields = [...sheet.querySelectorAll('input, textarea')];
+    fields[fields.indexOf(e.target) + 1]?.focus();
+  });
+
+  $('#genBtn').addEventListener('click', () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!#$%&*?@-_';
+    const buf = new Uint32Array(20); crypto.getRandomValues(buf);
+    sheet.elements.password.value = Array.from(buf, (n) => chars[n % chars.length]).join('');
+  });
+
+  /* ── Copiar + aviso ────────────────────────────────────── */
+  function copy(text, msg) {
+    const done = () => toast(msg);
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, () => legacyCopy(text) && done());
+    else if (legacyCopy(text)) done();
+  }
+  function legacyCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;font-size:16px';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove(); return ok;
+  }
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  /* ── Respaldo ──────────────────────────────────────────── */
+  async function exportData() {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const file = new File([JSON.stringify({ app: 'boveda', version: 1, exported: Date.now(), items }, null, 2)], `boveda-${stamp}.json`, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Copia de Bóveda' }); } catch {}
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  $('#importFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const incoming = (Array.isArray(data) ? data : data.items).filter((x) => x && typeof x.name === 'string');
+      if (!incoming.length) throw new Error();
+      const byId = new Map(items.map((x) => [x.id, x]));
+      for (const x of incoming) byId.set(x.id || uid(), { ...x, id: x.id || uid() });
+      items = [...byId.values()];
+      save(); renderList();
+      toast(`Se importaron ${countLabel(incoming.length)}`);
+    } catch { toast('Ese archivo no es una copia válida'); }
+  });
+
+  renderList();
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
